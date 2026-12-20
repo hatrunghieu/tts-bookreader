@@ -11,7 +11,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.ttsaudiobook.app"
+        applicationId = "com.ttsbookreader.app"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
