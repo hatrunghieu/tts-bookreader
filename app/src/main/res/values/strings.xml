@@ -1,4 +1,109 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">TruyệnAudio</string>
+    <string name="app_name">TruyenAudio</string>
+
+    <!-- Common -->
+    <string name="action_back">Back</string>
+    <string name="action_close">Close</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_search">Search</string>
+    <string name="action_settings">Settings</string>
+    <string name="action_play">Play</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_stop">Stop</string>
+
+    <!-- Languages -->
+    <string name="language_section_title">Language</string>
+    <string name="language_system">System</string>
+    <string name="language_english">English</string>
+    <string name="language_vietnamese">Tiếng Việt</string>
+
+    <!-- Themes -->
+    <string name="theme_light">Light</string>
+    <string name="theme_sepia">Sepia</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_amoled">AMOLED</string>
+
+    <!-- Library -->
+    <string name="library_import_epub">Import EPUB</string>
+    <string name="library_importing">Importing...</string>
+    <string name="library_search_placeholder">Search title or author...</string>
+    <string name="library_empty_title">Your library is empty</string>
+    <string name="library_empty_search_title">No matching books found</string>
+    <string name="library_empty_body">Tap \"Import EPUB\" to add a book and listen naturally with Edge TTS voices.</string>
+    <string name="library_empty_search_body">Try searching with a different keyword.</string>
+    <string name="library_empty_cta">Choose an .epub file from device</string>
+    <string name="library_chapter_progress">Chapter %1$d / %2$d</string>
+    <string name="library_listening">Listening</string>
+    <string name="library_delete_book_cd">Delete book</string>
+    <string name="library_delete_dialog_title">Delete book?</string>
+    <string name="library_delete_dialog_body">Are you sure you want to remove \"%1$s\" from your library?</string>
+    <string name="library_added_book">Added \"%1$s\" (%2$d chapters)</string>
+    <string name="library_import_error">EPUB import failed: %1$s</string>
+    <string name="library_invalid_file">Invalid file</string>
+    <string name="library_deleted_book">Deleted \"%1$s\"</string>
+    <string name="mini_player_playing">Playing...</string>
+    <string name="mini_player_chapter_fallback">Chapter %1$d</string>
+    <string name="mini_player_close_cd">Close player</string>
+
+    <!-- Reader -->
+    <string name="reader_loading">Loading...</string>
+    <string name="reader_open_error">Unable to open book</string>
+    <string name="reader_toc_cd">Table of Contents</string>
+    <string name="reader_appearance_cd">Reading appearance</string>
+    <string name="reader_voice_cd">Voice &amp; sleep timer</string>
+    <string name="reader_tap_hint">Tap any paragraph to listen from there</string>
+    <string name="reader_prev_chapter">Previous</string>
+    <string name="reader_next_chapter">Next</string>
+    <string name="reader_prev_paragraph_cd">Previous paragraph</string>
+    <string name="reader_next_paragraph_cd">Next paragraph</string>
+    <string name="reader_listen_cd">Listen</string>
+    <string name="reader_toc_title">Table of Contents (%1$d chapters)</string>
+    <string name="reader_toc_search_placeholder">Search chapters...</string>
+    <string name="reader_paragraph_count">%1$d paragraphs</string>
+    <string name="reader_appearance_title">Reading Appearance</string>
+    <string name="reader_font_size">Font size: %1$dsp</string>
+    <string name="reader_line_spacing">Line spacing: %1$.1fx</string>
+    <string name="reader_voice_sheet_title">Voice &amp; Sleep Timer</string>
+    <string name="reader_speed_label">Reading speed: %1$.2fx</string>
+    <string name="reader_pitch_label">Pitch: %1$s Hz</string>
+    <string name="reader_sleep_timer_title">Sleep timer</string>
+    <string name="reader_sleep_off">Off</string>
+    <string name="reader_sleep_15m">15m</string>
+    <string name="reader_sleep_30m">30m</string>
+    <string name="reader_sleep_60m">60m</string>
+    <string name="reader_sleep_end_chapter">End ch.</string>
+    <string name="reader_sleep_chip_minutes">%1$dm</string>
+    <string name="reader_select_voice_title">Select Edge TTS voice</string>
+    <string name="reader_search_voice_placeholder">Search voices (vi-VN, HoaiMy, en-US...)</string>
+    <string name="reader_voice_female">Female</string>
+    <string name="reader_voice_male">Male</string>
+    <string name="reader_voice_preview_cd">Preview voice</string>
+    <string name="reader_offline_voices_toast">Using built-in voice list (offline)</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_default_voice_title">Default Edge TTS voice</string>
+    <string name="settings_default_speed">Default reading speed: %1$.2fx</string>
+    <string name="settings_default_pitch">Default pitch: %1$s Hz</string>
+    <string name="settings_default_theme_title">Default reading appearance</string>
+    <string name="settings_cache_title">Audio Cache</string>
+    <string name="settings_cache_usage">Used: %1$s (auto-limited to 200 MB)</string>
+    <string name="settings_cache_clear">Clear audio cache</string>
+    <string name="settings_cache_cleared">Audio cache cleared</string>
+    <string name="settings_about_title">TruyenAudio v1.0.0</string>
+    <string name="settings_about_body">An Android EPUB ebook reader with free Microsoft Edge TTS neural voices (direct on-device streaming with background playback).</string>
+    <string name="settings_search_voice_placeholder">Search voices...</string>
+
+    <!-- Playback -->
+    <string name="playback_subtitle_paragraph">Paragraph %1$d/%2$d</string>
+    <string name="playback_error_audio">Playback error: %1$s</string>
+    <string name="playback_error_unknown">Unknown</string>
+    <string name="playback_error_book_not_found">Book content not found</string>
+    <string name="playback_error_no_readable_text">No readable text in this chapter</string>
+    <string name="playback_error_consecutive">Unable to read consecutive paragraphs</string>
+    <string name="playback_error_edge_connect">Unable to connect to Edge TTS</string>
+    <string name="playback_error_preview">Unable to preview voice</string>
 </resources>

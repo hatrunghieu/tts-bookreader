@@ -3,6 +3,8 @@ package com.ttsaudiobook.app.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.ttsaudiobook.app.R
+import com.ttsaudiobook.app.data.AppLanguage
 import com.ttsaudiobook.app.data.ReaderTheme
 import com.ttsaudiobook.app.data.UserPreferences
 import com.ttsaudiobook.app.data.UserPreferencesRepository
@@ -10,6 +12,7 @@ import com.ttsaudiobook.app.tts.EdgeTtsClient
 import com.ttsaudiobook.app.tts.EdgeTtsConstants
 import com.ttsaudiobook.app.tts.EdgeVoice
 import com.ttsaudiobook.app.tts.TtsAudioCache
+import com.ttsaudiobook.app.ui.i18n.UiText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,7 +25,7 @@ data class SettingsUiState(
     val cacheSizeBytes: Long = 0L,
     val voices: List<EdgeVoice> = EdgeTtsConstants.FALLBACK_VOICES,
     val isLoadingVoices: Boolean = false,
-    val message: String? = null
+    val message: UiText? = null
 )
 
 class SettingsViewModel(
@@ -55,7 +58,7 @@ class SettingsViewModel(
             _uiState.update {
                 it.copy(
                     cacheSizeBytes = 0L,
-                    message = "Đã xóa bộ nhớ đệm audio"
+                    message = UiText.Res(R.string.settings_cache_cleared)
                 )
             }
         }
@@ -91,6 +94,10 @@ class SettingsViewModel(
 
     fun setTheme(theme: ReaderTheme) {
         viewModelScope.launch { prefsRepository.setReaderTheme(theme) }
+    }
+
+    fun setAppLanguage(language: AppLanguage) {
+        viewModelScope.launch { prefsRepository.setAppLanguage(language) }
     }
 
     fun clearMessage() {

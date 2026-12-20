@@ -16,10 +16,16 @@ import kotlinx.coroutines.flow.map
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_prefs")
 
 enum class ReaderTheme(val label: String) {
-    LIGHT("Sáng"),
+    LIGHT("Light"),
     SEPIA("Sepia"),
-    DARK("Tối"),
+    DARK("Dark"),
     AMOLED("AMOLED")
+}
+
+enum class AppLanguage {
+    SYSTEM,
+    EN,
+    VI
 }
 
 data class UserPreferences(
@@ -28,7 +34,8 @@ data class UserPreferences(
     val pitchHz: Int = 0,
     val fontSizeSp: Int = 18,
     val lineHeightMultiplier: Float = 1.6f,
-    val readerTheme: ReaderTheme = ReaderTheme.SEPIA
+    val readerTheme: ReaderTheme = ReaderTheme.SEPIA,
+    val appLanguage: AppLanguage = AppLanguage.SYSTEM
 )
 
 class UserPreferencesRepository(private val context: Context) {
@@ -39,18 +46,22 @@ class UserPreferencesRepository(private val context: Context) {
         val FONT_SIZE = intPreferencesKey("font_size_sp")
         val LINE_HEIGHT = floatPreferencesKey("line_height_multiplier")
         val THEME = stringPreferencesKey("reader_theme")
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
         val themeName = prefs[Keys.THEME] ?: ReaderTheme.SEPIA.name
         val theme = ReaderTheme.entries.firstOrNull { it.name == themeName } ?: ReaderTheme.SEPIA
+        val langName = prefs[Keys.APP_LANGUAGE] ?: AppLanguage.SYSTEM.name
+        val lang = AppLanguage.entries.firstOrNull { it.name == langName } ?: AppLanguage.SYSTEM
         UserPreferences(
             voiceShortName = prefs[Keys.VOICE] ?: EdgeTtsConstants.DEFAULT_VOICE,
             speechRate = (prefs[Keys.SPEECH_RATE] ?: 1.0f).coerceIn(0.5f, 2.0f),
             pitchHz = (prefs[Keys.PITCH_HZ] ?: 0).coerceIn(-20, 20),
             fontSizeSp = (prefs[Keys.FONT_SIZE] ?: 18).coerceIn(14, 28),
             lineHeightMultiplier = (prefs[Keys.LINE_HEIGHT] ?: 1.6f).coerceIn(1.3f, 2.0f),
-            readerTheme = theme
+            readerTheme = theme,
+            appLanguage = lang
         )
     }
 
@@ -78,5 +89,9 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setReaderTheme(theme: ReaderTheme) {
         context.dataStore.edit { it[Keys.THEME] = theme.name }
+    }
+
+    suspend fun setAppLanguage(language: AppLanguage) {
+        context.dataStore.edit { it[Keys.APP_LANGUAGE] = language.name }
     }
 }

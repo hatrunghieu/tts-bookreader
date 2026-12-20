@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TruyệnAudio</string>
+
+    <!-- Common -->
+    <string name="action_back">Quay lại</string>
+    <string name="action_close">Đóng</string>
+    <string name="action_cancel">Hủy</string>
+    <string name="action_delete">Xóa</string>
+    <string name="action_retry">Thử lại</string>
+    <string name="action_search">Tìm kiếm</string>
+    <string name="action_settings">Cài đặt</string>
+    <string name="action_play">Phát</string>
+    <string name="action_pause">Tạm dừng</string>
+    <string name="action_stop">Dừng</string>
+
+    <!-- Languages -->
+    <string name="language_section_title">Ngôn ngữ</string>
+    <string name="language_system">Theo hệ thống</string>
+    <string name="language_english">English</string>
+    <string name="language_vietnamese">Tiếng Việt</string>
+
+    <!-- Themes -->
+    <string name="theme_light">Sáng</string>
+    <string name="theme_sepia">Sepia</string>
+    <string name="theme_dark">Tối</string>
+    <string name="theme_amoled">AMOLED</string>
+
+    <!-- Library -->
+    <string name="library_import_epub">Nhập EPUB</string>
+    <string name="library_importing">Đang nhập...</string>
+    <string name="library_search_placeholder">Tìm tên truyện hoặc tác giả...</string>
+    <string name="library_empty_title">Thư viện đang trống</string>
+    <string name="library_empty_search_title">Không tìm thấy truyện phù hợp</string>
+    <string name="library_empty_body">Nhấn \"Nhập EPUB\" để thêm truyện và nghe đọc tự nhiên bằng giọng Edge TTS.</string>
+    <string name="library_empty_search_body">Thử tìm kiếm với từ khóa khác.</string>
+    <string name="library_empty_cta">Chọn file .epub từ thiết bị</string>
+    <string name="library_chapter_progress">Chương %1$d / %2$d</string>
+    <string name="library_listening">Đang nghe</string>
+    <string name="library_delete_book_cd">Xóa truyện</string>
+    <string name="library_delete_dialog_title">Xóa truyện?</string>
+    <string name="library_delete_dialog_body">Bạn có chắc muốn xóa \"%1$s\" khỏi thư viện?</string>
+    <string name="library_added_book">Đã thêm \"%1$s\" (%2$d chương)</string>
+    <string name="library_import_error">Lỗi nhập EPUB: %1$s</string>
+    <string name="library_invalid_file">File không hợp lệ</string>
+    <string name="library_deleted_book">Đã xóa \"%1$s\"</string>
+    <string name="mini_player_playing">Đang phát...</string>
+    <string name="mini_player_chapter_fallback">Chương %1$d</string>
+    <string name="mini_player_close_cd">Đóng trình phát</string>
+
+    <!-- Reader -->
+    <string name="reader_loading">Đang tải...</string>
+    <string name="reader_open_error">Không thể mở truyện</string>
+    <string name="reader_toc_cd">Mục lục</string>
+    <string name="reader_appearance_cd">Giao diện đọc</string>
+    <string name="reader_voice_cd">Giọng đọc &amp; hẹn giờ</string>
+    <string name="reader_tap_hint">Chạm vào bất kỳ đoạn nào để nghe đọc từ đoạn đó</string>
+    <string name="reader_prev_chapter">Chương trước</string>
+    <string name="reader_next_chapter">Chương tiếp</string>
+    <string name="reader_prev_paragraph_cd">Đoạn trước</string>
+    <string name="reader_next_paragraph_cd">Đoạn tiếp</string>
+    <string name="reader_listen_cd">Nghe đọc</string>
+    <string name="reader_toc_title">Mục lục (%1$d chương)</string>
+    <string name="reader_toc_search_placeholder">Tìm chương...</string>
+    <string name="reader_paragraph_count">%1$d đoạn</string>
+    <string name="reader_appearance_title">Giao diện đọc</string>
+    <string name="reader_font_size">Cỡ chữ: %1$dsp</string>
+    <string name="reader_line_spacing">Giãn dòng: %1$.1fx</string>
+    <string name="reader_voice_sheet_title">Giọng đọc &amp; Hẹn giờ</string>
+    <string name="reader_speed_label">Tốc độ đọc: %1$.2fx</string>
+    <string name="reader_pitch_label">Cao độ giọng (Pitch): %1$s Hz</string>
+    <string name="reader_sleep_timer_title">Hẹn giờ tắt</string>
+    <string name="reader_sleep_off">Tắt</string>
+    <string name="reader_sleep_15m">15p</string>
+    <string name="reader_sleep_30m">30p</string>
+    <string name="reader_sleep_60m">60p</string>
+    <string name="reader_sleep_end_chapter">Hết ch.</string>
+    <string name="reader_sleep_chip_minutes">%1$dp</string>
+    <string name="reader_select_voice_title">Chọn giọng Edge TTS</string>
+    <string name="reader_search_voice_placeholder">Tìm giọng (vi-VN, HoaiMy, en-US...)</string>
+    <string name="reader_voice_female">Nữ</string>
+    <string name="reader_voice_male">Nam</string>
+    <string name="reader_voice_preview_cd">Nghe thử</string>
+    <string name="reader_offline_voices_toast">Đang dùng danh sách giọng cơ bản (offline)</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Cài đặt</string>
+    <string name="settings_default_voice_title">Giọng đọc Edge TTS mặc định</string>
+    <string name="settings_default_speed">Tốc độ đọc mặc định: %1$.2fx</string>
+    <string name="settings_default_pitch">Cao độ mặc định (Pitch): %1$s Hz</string>
+    <string name="settings_default_theme_title">Giao diện đọc mặc định</string>
+    <string name="settings_cache_title">Bộ nhớ đệm Audio</string>
+    <string name="settings_cache_usage">Dung lượng đang dùng: %1$s (tự động giới hạn tối đa 200 MB)</string>
+    <string name="settings_cache_clear">Xóa bộ nhớ đệm audio</string>
+    <string name="settings_cache_cleared">Đã xóa bộ nhớ đệm audio</string>
+    <string name="settings_about_title">TruyệnAudio v1.0.0</string>
+    <string name="settings_about_body">Ứng dụng đọc truyện EPUB trên Android tích hợp giọng đọc AI miễn phí từ Microsoft Edge TTS (kết nối trực tiếp trên thiết bị, hỗ trợ nghe nền).</string>
+    <string name="settings_search_voice_placeholder">Tìm giọng...</string>
+
+    <!-- Playback -->
+    <string name="playback_subtitle_paragraph">Đoạn %1$d/%2$d</string>
+    <string name="playback_error_audio">Lỗi phát âm thanh: %1$s</string>
+    <string name="playback_error_unknown">Không rõ</string>
+    <string name="playback_error_book_not_found">Không tìm thấy nội dung truyện</string>
+    <string name="playback_error_no_readable_text">Chương không có nội dung đọc được</string>
+    <string name="playback_error_consecutive">Không thể đọc các đoạn liên tiếp</string>
+    <string name="playback_error_edge_connect">Không thể kết nối Edge TTS</string>
+    <string name="playback_error_preview">Không thể nghe thử giọng đọc</string>
+</resources>

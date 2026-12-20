@@ -75,13 +75,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ttsaudiobook.app.R
 import com.ttsaudiobook.app.data.ReaderTheme
+import com.ttsaudiobook.app.ui.i18n.labelRes
 import com.ttsaudiobook.app.ui.theme.palette
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -162,7 +165,7 @@ fun ReaderScreen(
     LaunchedEffect(uiState.toastMessage) {
         val msg = uiState.toastMessage
         if (msg != null) {
-            snackbarHostState.showSnackbar(msg)
+            snackbarHostState.showSnackbar(msg.resolve(context))
             viewModel.clearToast()
         }
     }
@@ -180,20 +183,24 @@ fun ReaderScreen(
                 ),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Quay lại")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.action_back)
+                        )
                     }
                 },
                 title = {
                     Column {
                         Text(
-                            text = uiState.book?.title ?: "Đang tải...",
+                            text = uiState.book?.title ?: stringResource(R.string.reader_loading),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = uiState.currentChapter?.title ?: "Chương ${uiState.currentChapterIndex + 1}",
+                            text = uiState.currentChapter?.title
+                                ?: stringResource(R.string.mini_player_chapter_fallback, uiState.currentChapterIndex + 1),
                             style = MaterialTheme.typography.labelSmall,
                             color = palette.mutedText,
                             maxLines = 1,
@@ -203,16 +210,25 @@ fun ReaderScreen(
                 },
                 actions = {
                     IconButton(onClick = { showTocSheet = true }) {
-                        Icon(Icons.AutoMirrored.Filled.FormatListBulleted, contentDescription = "Mục lục")
+                        Icon(
+                            Icons.AutoMirrored.Filled.FormatListBulleted,
+                            contentDescription = stringResource(R.string.reader_toc_cd)
+                        )
                     }
                     IconButton(onClick = { showAppearanceSheet = true }) {
-                        Icon(Icons.Filled.FontDownload, contentDescription = "Giao diện đọc")
+                        Icon(
+                            Icons.Filled.FontDownload,
+                            contentDescription = stringResource(R.string.reader_appearance_cd)
+                        )
                     }
                     IconButton(onClick = {
                         viewModel.loadVoicesIfNeeded()
                         showVoiceSheet = true
                     }) {
-                        Icon(Icons.Filled.RecordVoiceOver, contentDescription = "Giọng đọc & hẹn giờ")
+                        Icon(
+                            Icons.Filled.RecordVoiceOver,
+                            contentDescription = stringResource(R.string.reader_voice_cd)
+                        )
                     }
                 }
             )
@@ -265,7 +281,8 @@ fun ReaderScreen(
                 item(key = "chapter_header") {
                     Column(modifier = Modifier.padding(bottom = 8.dp)) {
                         Text(
-                            text = uiState.currentChapter?.title ?: "Chương ${uiState.currentChapterIndex + 1}",
+                            text = uiState.currentChapter?.title
+                                ?: stringResource(R.string.mini_player_chapter_fallback, uiState.currentChapterIndex + 1),
                             color = palette.text,
                             fontSize = (prefs.fontSizeSp + 4).sp,
                             fontWeight = FontWeight.Bold,
@@ -273,7 +290,7 @@ fun ReaderScreen(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Chạm vào bất kỳ đoạn nào để nghe đọc từ đoạn đó",
+                            text = stringResource(R.string.reader_tap_hint),
                             color = palette.mutedText,
                             style = MaterialTheme.typography.labelSmall
                         )
@@ -332,14 +349,14 @@ fun ReaderScreen(
                                 enabled = uiState.currentChapterIndex > 0,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Chương trước")
+                                Text(stringResource(R.string.reader_prev_chapter))
                             }
                             Button(
                                 onClick = { viewModel.selectChapter(uiState.currentChapterIndex + 1) },
                                 enabled = uiState.currentChapterIndex < uiState.chapters.lastIndex,
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Chương tiếp")
+                                Text(stringResource(R.string.reader_next_chapter))
                             }
                         }
                         Spacer(Modifier.height(24.dp))
@@ -454,7 +471,7 @@ private fun AudioControlBar(
                     IconButton(onClick = onRetry, modifier = Modifier.size(30.dp)) {
                         Icon(
                             Icons.Filled.Refresh,
-                            contentDescription = "Thử lại",
+                            contentDescription = stringResource(R.string.action_retry),
                             tint = MaterialTheme.colorScheme.onErrorContainer
                         )
                     }
@@ -497,8 +514,11 @@ private fun AudioControlBar(
                         },
                         label = {
                             Text(
-                                if (sleepEndOfChapter) "Hết ch."
-                                else "${((sleepRemainingMs ?: 0L) / 60000L) + 1}p"
+                                if (sleepEndOfChapter) stringResource(R.string.reader_sleep_end_chapter)
+                                else stringResource(
+                                    R.string.reader_sleep_chip_minutes,
+                                    ((sleepRemainingMs ?: 0L) / 60000L) + 1
+                                )
                             )
                         },
                         colors = AssistChipDefaults.assistChipColors(labelColor = palette.highlightBorder)
@@ -524,7 +544,7 @@ private fun AudioControlBar(
                 IconButton(onClick = onPrev, enabled = isActive) {
                     Icon(
                         Icons.Filled.SkipPrevious,
-                        contentDescription = "Đoạn trước",
+                        contentDescription = stringResource(R.string.reader_prev_paragraph_cd),
                         tint = if (isActive) palette.text else palette.mutedText
                     )
                 }
@@ -545,7 +565,9 @@ private fun AudioControlBar(
                     } else {
                         Icon(
                             imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = if (isPlaying) "Tạm dừng" else "Nghe đọc",
+                            contentDescription = stringResource(
+                                if (isPlaying) R.string.action_pause else R.string.reader_listen_cd
+                            ),
                             tint = Color.White,
                             modifier = Modifier.size(30.dp)
                         )
@@ -554,14 +576,14 @@ private fun AudioControlBar(
                 IconButton(onClick = onNext) {
                     Icon(
                         Icons.Filled.SkipNext,
-                        contentDescription = "Đoạn tiếp",
+                        contentDescription = stringResource(R.string.reader_next_paragraph_cd),
                         tint = palette.text
                     )
                 }
                 IconButton(onClick = onStop, enabled = isActive) {
                     Icon(
                         Icons.Filled.Close,
-                        contentDescription = "Dừng",
+                        contentDescription = stringResource(R.string.action_stop),
                         tint = if (isActive) palette.text else palette.mutedText
                     )
                 }
@@ -589,7 +611,7 @@ private fun TocSheetContent(
             .padding(bottom = 24.dp)
     ) {
         Text(
-            text = "Mục lục (${chapters.size} chương)",
+            text = stringResource(R.string.reader_toc_title, chapters.size),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
@@ -597,7 +619,7 @@ private fun TocSheetContent(
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("Tìm chương...") },
+            placeholder = { Text(stringResource(R.string.reader_toc_search_placeholder)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp)
@@ -628,7 +650,7 @@ private fun TocSheetContent(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${ch.paragraphCount} đoạn",
+                        text = stringResource(R.string.reader_paragraph_count, ch.paragraphCount),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -655,7 +677,7 @@ private fun AppearanceSheetContent(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
-            text = "Giao diện đọc",
+            text = stringResource(R.string.reader_appearance_title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
@@ -667,14 +689,14 @@ private fun AppearanceSheetContent(
                 FilterChip(
                     selected = theme == currentTheme,
                     onClick = { onThemeChange(theme) },
-                    label = { Text(theme.label) },
+                    label = { Text(stringResource(theme.labelRes())) },
                     modifier = Modifier.weight(1f)
                 )
             }
         }
         Column {
             Text(
-                text = "Cỡ chữ: ${fontSizeSp}sp",
+                text = stringResource(R.string.reader_font_size, fontSizeSp),
                 style = MaterialTheme.typography.bodyMedium
             )
             Slider(
@@ -686,7 +708,7 @@ private fun AppearanceSheetContent(
         }
         Column {
             Text(
-                text = String.format(Locale.US, "Giãn dòng: %.1fx", lineHeight),
+                text = stringResource(R.string.reader_line_spacing, lineHeight),
                 style = MaterialTheme.typography.bodyMedium
             )
             Slider(
@@ -735,14 +757,14 @@ private fun VoiceAndTimerSheetContent(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "Giọng đọc & Hẹn giờ",
+            text = stringResource(R.string.reader_voice_sheet_title),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
 
         Column {
             Text(
-                text = String.format(Locale.US, "Tốc độ đọc: %.2fx", speechRate),
+                text = stringResource(R.string.reader_speed_label, speechRate),
                 style = MaterialTheme.typography.bodyMedium
             )
             Slider(
@@ -753,8 +775,9 @@ private fun VoiceAndTimerSheetContent(
         }
 
         Column {
+            val pitchText = if (pitchHz >= 0) "+$pitchHz" else pitchHz.toString()
             Text(
-                text = "Cao độ giọng (Pitch): ${if (pitchHz >= 0) "+$pitchHz" else pitchHz} Hz",
+                text = stringResource(R.string.reader_pitch_label, pitchText),
                 style = MaterialTheme.typography.bodyMedium
             )
             Slider(
@@ -764,13 +787,23 @@ private fun VoiceAndTimerSheetContent(
             )
         }
 
-        Text(text = "Hẹn giờ tắt", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        Text(
+            text = stringResource(R.string.reader_sleep_timer_title),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            val options = listOf(null to "Tắt", 15 to "15p", 30 to "30p", 60 to "60p", 0 to "Hết ch.")
-            options.forEach { (minutes, label) ->
+            val options = listOf(
+                null to R.string.reader_sleep_off,
+                15 to R.string.reader_sleep_15m,
+                30 to R.string.reader_sleep_30m,
+                60 to R.string.reader_sleep_60m,
+                0 to R.string.reader_sleep_end_chapter
+            )
+            options.forEach { (minutes, labelResId) ->
                 val isSelected = when (minutes) {
                     null -> sleepRemainingMs == null && !sleepEndOfChapter
                     0 -> sleepEndOfChapter
@@ -780,7 +813,7 @@ private fun VoiceAndTimerSheetContent(
                 FilterChip(
                     selected = isSelected,
                     onClick = { onSetSleepTimer(minutes) },
-                    label = { Text(label, maxLines = 1, fontSize = 12.sp) }
+                    label = { Text(stringResource(labelResId), maxLines = 1, fontSize = 12.sp) }
                 )
             }
         }
@@ -791,7 +824,7 @@ private fun VoiceAndTimerSheetContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Chọn giọng Edge TTS",
+                text = stringResource(R.string.reader_select_voice_title),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold
             )
@@ -803,7 +836,7 @@ private fun VoiceAndTimerSheetContent(
         OutlinedTextField(
             value = search,
             onValueChange = { search = it },
-            placeholder = { Text("Tìm giọng (vi-VN, HoaiMy, en-US...)") },
+            placeholder = { Text(stringResource(R.string.reader_search_voice_placeholder)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp)
@@ -812,6 +845,13 @@ private fun VoiceAndTimerSheetContent(
         LazyColumn(modifier = Modifier.heightIn(max = 260.dp)) {
             itemsIndexed(filteredVoices, key = { _, v -> v.shortName }) { _, voice ->
                 val selected = voice.shortName == selectedVoice
+                val genderLabel = stringResource(
+                    if (voice.gender.equals("Female", true)) {
+                        R.string.reader_voice_female
+                    } else {
+                        R.string.reader_voice_male
+                    }
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -833,7 +873,7 @@ private fun VoiceAndTimerSheetContent(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${voice.locale} • ${if (voice.gender.equals("Female", true)) "Nữ" else "Nam"}",
+                            text = "${voice.locale} • $genderLabel",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -841,7 +881,7 @@ private fun VoiceAndTimerSheetContent(
                     IconButton(onClick = { onPreviewVoice(voice.shortName) }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                            contentDescription = "Nghe thử"
+                            contentDescription = stringResource(R.string.reader_voice_preview_cd)
                         )
                     }
                 }

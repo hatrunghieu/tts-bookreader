@@ -4,10 +4,12 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.ttsaudiobook.app.R
 import com.ttsaudiobook.app.data.BookRepository
 import com.ttsaudiobook.app.data.db.BookEntity
 import com.ttsaudiobook.app.playback.TtsPlaybackManager
 import com.ttsaudiobook.app.playback.TtsPlaybackState
+import com.ttsaudiobook.app.ui.i18n.UiText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -20,7 +22,7 @@ data class LibraryUiState(
     val books: List<BookEntity> = emptyList(),
     val searchQuery: String = "",
     val isImporting: Boolean = false,
-    val message: String? = null
+    val message: UiText? = null
 )
 
 class LibraryViewModel(
@@ -30,7 +32,7 @@ class LibraryViewModel(
 
     private val searchQuery = MutableStateFlow("")
     private val isImporting = MutableStateFlow(false)
-    private val message = MutableStateFlow<String?>(null)
+    private val message = MutableStateFlow<UiText?>(null)
 
     val playbackState: StateFlow<TtsPlaybackState> = playbackManager.state
 
@@ -68,10 +70,15 @@ class LibraryViewModel(
             val result = bookRepository.importEpub(uri)
             isImporting.value = false
             result.onSuccess { book ->
-                message.value = "Đã thêm \"${book.title}\" (${book.totalChapters} chương)"
+                message.value = UiText.Res(R.string.library_added_book, listOf(book.title, book.totalChapters))
                 onImported(book.id)
             }.onFailure { err ->
-                message.value = "Lỗi nhập EPUB: ${err.message ?: "File không hợp lệ"}"
+                val detail = err.message?.takeIf { it.isNotBlank() }
+                if (detail != null) {
+                    message.value = UiText.Res(R.string.library_import_error, listOf(detail))
+                } else {
+                    message.value = UiText.Res(R.string.library_invalid_file)
+                }
             }
         }
     }
@@ -82,7 +89,7 @@ class LibraryViewModel(
                 playbackManager.stop()
             }
             bookRepository.deleteBook(book.id)
-            message.value = "Đã xóa \"${book.title}\""
+            message.value = UiText.Res(R.string.library_deleted_book, listOf(book.title))
         }
     }
 

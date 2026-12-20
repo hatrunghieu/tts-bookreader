@@ -60,11 +60,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.ttsaudiobook.app.R
 import com.ttsaudiobook.app.data.db.BookEntity
 import com.ttsaudiobook.app.playback.TtsPlaybackState
 import java.io.File
@@ -80,6 +83,7 @@ fun LibraryScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
 
     var showSearch by remember { mutableStateOf(false) }
     var bookToDelete by remember { mutableStateOf<BookEntity?>(null) }
@@ -95,7 +99,7 @@ fun LibraryScreen(
     LaunchedEffect(uiState.message) {
         val msg = uiState.message
         if (msg != null) {
-            snackbarHostState.showSnackbar(msg)
+            snackbarHostState.showSnackbar(msg.resolve(context))
             viewModel.clearMessage()
         }
     }
@@ -112,7 +116,7 @@ fun LibraryScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "TruyệnAudio",
+                            text = stringResource(R.string.app_name),
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -124,13 +128,13 @@ fun LibraryScreen(
                     }) {
                         Icon(
                             imageVector = if (showSearch) Icons.Filled.Close else Icons.Filled.Search,
-                            contentDescription = "Tìm kiếm"
+                            contentDescription = stringResource(R.string.action_search)
                         )
                     }
                     IconButton(onClick = onOpenSettings) {
                         Icon(
                             imageVector = Icons.Filled.Settings,
-                            contentDescription = "Cài đặt"
+                            contentDescription = stringResource(R.string.action_settings)
                         )
                     }
                 }
@@ -155,7 +159,13 @@ fun LibraryScreen(
                         Icon(Icons.Filled.Add, contentDescription = null)
                     }
                 },
-                text = { Text(if (uiState.isImporting) "Đang nhập..." else "Nhập EPUB") }
+                text = {
+                    Text(
+                        stringResource(
+                            if (uiState.isImporting) R.string.library_importing else R.string.library_import_epub
+                        )
+                    )
+                }
             )
         },
         bottomBar = {
@@ -181,7 +191,7 @@ fun LibraryScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
-                    placeholder = { Text("Tìm tên truyện hoặc tác giả...") },
+                    placeholder = { Text(stringResource(R.string.library_search_placeholder)) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp)
                 )
@@ -223,8 +233,8 @@ fun LibraryScreen(
     bookToDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { bookToDelete = null },
-            title = { Text("Xóa truyện?") },
-            text = { Text("Bạn có chắc muốn xóa \"${target.title}\" khỏi thư viện?") },
+            title = { Text(stringResource(R.string.library_delete_dialog_title)) },
+            text = { Text(stringResource(R.string.library_delete_dialog_body, target.title)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -232,12 +242,12 @@ fun LibraryScreen(
                         bookToDelete = null
                     }
                 ) {
-                    Text("Xóa", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { bookToDelete = null }) {
-                    Text("Hủy")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
@@ -272,17 +282,17 @@ private fun EmptyLibraryView(
             }
             Spacer(Modifier.height(20.dp))
             Text(
-                text = if (hasSearch) "Không tìm thấy truyện phù hợp" else "Thư viện đang trống",
+                text = stringResource(
+                    if (hasSearch) R.string.library_empty_search_title else R.string.library_empty_title
+                ),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = if (hasSearch) {
-                    "Thử tìm kiếm với từ khóa khác."
-                } else {
-                    "Nhấn \"Nhập EPUB\" để thêm truyện và nghe đọc tự nhiên bằng giọng Edge TTS."
-                },
+                text = stringResource(
+                    if (hasSearch) R.string.library_empty_search_body else R.string.library_empty_body
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -291,7 +301,7 @@ private fun EmptyLibraryView(
                 TextButton(onClick = onImportClick) {
                     Icon(Icons.Filled.Add, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("Chọn file .epub từ thiết bị")
+                    Text(stringResource(R.string.library_empty_cta))
                 }
             }
         }
@@ -361,13 +371,17 @@ private fun BookCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Chương ${book.currentChapterIndex + 1} / ${book.totalChapters}",
+                        text = stringResource(
+                            R.string.library_chapter_progress,
+                            book.currentChapterIndex + 1,
+                            book.totalChapters
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
                     if (isActive) {
                         Text(
-                            text = "Đang nghe",
+                            text = stringResource(R.string.library_listening),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.secondary
@@ -386,7 +400,7 @@ private fun BookCard(
             IconButton(onClick = onDeleteClick) {
                 Icon(
                     imageVector = Icons.Filled.DeleteOutline,
-                    contentDescription = "Xóa truyện",
+                    contentDescription = stringResource(R.string.library_delete_book_cd),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -463,14 +477,16 @@ private fun MiniPlayerBar(
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = state.bookTitle.ifBlank { "Đang phát..." },
+                    text = state.bookTitle.ifBlank { stringResource(R.string.mini_player_playing) },
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = state.chapterTitle.ifBlank { "Chương ${state.chapterIndex + 1}" },
+                    text = state.chapterTitle.ifBlank {
+                        stringResource(R.string.mini_player_chapter_fallback, state.chapterIndex + 1)
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -488,12 +504,14 @@ private fun MiniPlayerBar(
                 IconButton(onClick = onTogglePlay) {
                     Icon(
                         imageVector = if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = if (state.isPlaying) "Tạm dừng" else "Phát"
+                        contentDescription = stringResource(
+                            if (state.isPlaying) R.string.action_pause else R.string.action_play
+                        )
                     )
                 }
             }
             IconButton(onClick = onClose) {
-                Icon(Icons.Filled.Close, contentDescription = "Đóng trình phát")
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.mini_player_close_cd))
             }
         }
     }

@@ -15,6 +15,8 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
+import com.ttsaudiobook.app.R
+import com.ttsaudiobook.app.data.AppLanguage
 import com.ttsaudiobook.app.data.BookRepository
 import com.ttsaudiobook.app.data.UserPreferencesRepository
 import com.ttsaudiobook.app.data.db.BookEntity
@@ -22,6 +24,7 @@ import com.ttsaudiobook.app.data.db.ChapterEntity
 import com.ttsaudiobook.app.tts.EdgeTtsNoAudioException
 import com.ttsaudiobook.app.tts.EdgeTtsTextUtils
 import com.ttsaudiobook.app.tts.TtsAudioCache
+import com.ttsaudiobook.app.ui.i18n.withAppLanguage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -97,6 +100,12 @@ class TtsPlaybackManager(
     private var activeVoice: String = "vi-VN-HoaiMyNeural"
     private var activeSpeed: Float = 1.0f
     private var activePitchHz: Int = 0
+    private var activeLanguage: AppLanguage = AppLanguage.SYSTEM
+
+    private fun localizedString(resId: Int, vararg args: Any): String {
+        val ctx = context.withAppLanguage(activeLanguage)
+        return if (args.isEmpty()) ctx.getString(resId) else ctx.getString(resId, *args)
+    }
 
     // Isolated MediaPlayer for voice previews so book playback is never disturbed
     private var previewJob: Job? = null
@@ -156,7 +165,10 @@ class TtsPlaybackManager(
                 it.copy(
                     isPlaying = false,
                     isBuffering = false,
-                    errorMessage = "Lỗi phát âm thanh: ${error.localizedMessage ?: "Không rõ"}"
+                    errorMessage = localizedString(
+                        R.string.playback_error_audio,
+                        error.localizedMessage ?: localizedString(R.string.playback_error_unknown)
+                    )
                 )
             }
         }
@@ -171,6 +183,7 @@ class TtsPlaybackManager(
                 activeVoice = prefs.voiceShortName
                 activeSpeed = prefs.speechRate
                 activePitchHz = prefs.pitchHz
+                activeLanguage = prefs.appLanguage
 
                 _state.update {
                     it.copy(
@@ -303,7 +316,7 @@ class TtsPlaybackManager(
                         it.copy(
                             isBuffering = false,
                             isPlaying = false,
-                            errorMessage = "Không tìm thấy nội dung truyện"
+                            errorMessage = localizedString(R.string.playback_error_book_not_found)
                         )
                     }
                 }
@@ -376,7 +389,7 @@ class TtsPlaybackManager(
                         it.copy(
                             isBuffering = false,
                             isPlaying = false,
-                            errorMessage = "Chương không có nội dung đọc được"
+                            errorMessage = localizedString(R.string.playback_error_no_readable_text)
                         )
                     }
                 }
@@ -446,7 +459,7 @@ class TtsPlaybackManager(
                             it.copy(
                                 isBuffering = false,
                                 isPlaying = false,
-                                errorMessage = "Không thể đọc các đoạn liên tiếp"
+                                errorMessage = localizedString(R.string.playback_error_consecutive)
                             )
                         }
                     }
@@ -469,7 +482,7 @@ class TtsPlaybackManager(
                         it.copy(
                             isBuffering = false,
                             isPlaying = false,
-                            errorMessage = e.message ?: "Không thể kết nối Edge TTS"
+                            errorMessage = e.message ?: localizedString(R.string.playback_error_edge_connect)
                         )
                     }
                     return
@@ -599,9 +612,15 @@ class TtsPlaybackManager(
     private fun buildMediaItem(ref: QueueRef, mp3File: File): MediaItem {
         val book = currentBook
         val metadataBuilder = MediaMetadata.Builder()
-            .setTitle(ref.chapterTitle.ifBlank { book?.title ?: "TruyệnAudio" })
-            .setArtist(book?.title ?: "TruyệnAudio")
-            .setSubtitle("Đoạn ${ref.paragraphIndex + 1}/${ref.totalParagraphsInChapter}")
+            .setTitle(ref.chapterTitle.ifBlank { book?.title ?: localizedString(R.string.app_name) })
+            .setArtist(book?.title ?: localizedString(R.string.app_name))
+            .setSubtitle(
+                localizedString(
+                    R.string.playback_subtitle_paragraph,
+                    ref.paragraphIndex + 1,
+                    ref.totalParagraphsInChapter
+                )
+            )
         currentCoverArtworkBytes?.let { bytes ->
             metadataBuilder.setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
         }
@@ -854,7 +873,7 @@ class TtsPlaybackManager(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                onError(e.message ?: "Không thể nghe thử giọng đọc")
+                onError(e.message ?: localizedString(R.string.playback_error_preview))
             }
         }
     }

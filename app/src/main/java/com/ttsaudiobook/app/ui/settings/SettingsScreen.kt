@@ -47,11 +47,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ttsaudiobook.app.R
+import com.ttsaudiobook.app.data.AppLanguage
 import com.ttsaudiobook.app.data.ReaderTheme
+import com.ttsaudiobook.app.ui.i18n.labelRes
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -64,12 +69,13 @@ fun SettingsScreen(
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
     var showVoiceDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState.message) {
         val msg = uiState.message
         if (msg != null) {
-            snackbarHostState.showSnackbar(msg)
+            snackbarHostState.showSnackbar(msg.resolve(context))
             viewModel.clearMessage()
         }
     }
@@ -84,10 +90,13 @@ fun SettingsScreen(
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Quay lại")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.action_back)
+                        )
                     }
                 },
-                title = { Text("Cài đặt", fontWeight = FontWeight.Bold) }
+                title = { Text(stringResource(R.string.settings_title), fontWeight = FontWeight.Bold) }
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -100,6 +109,39 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Language selector card
+            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.language_section_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AppLanguage.entries.forEach { lang ->
+                            FilterChip(
+                                selected = prefs.appLanguage == lang,
+                                onClick = { viewModel.setAppLanguage(lang) },
+                                label = {
+                                    Text(
+                                        text = stringResource(lang.labelRes()),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+
             // TTS Settings Card
             Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -107,7 +149,7 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Giọng đọc Edge TTS mặc định",
+                        text = stringResource(R.string.settings_default_voice_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -147,7 +189,7 @@ fun SettingsScreen(
 
                     Column {
                         Text(
-                            text = String.format(Locale.US, "Tốc độ đọc mặc định: %.2fx", prefs.speechRate),
+                            text = stringResource(R.string.settings_default_speed, prefs.speechRate),
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Slider(
@@ -158,8 +200,9 @@ fun SettingsScreen(
                     }
 
                     Column {
+                        val pitchText = if (prefs.pitchHz >= 0) "+${prefs.pitchHz}" else prefs.pitchHz.toString()
                         Text(
-                            text = "Cao độ mặc định (Pitch): ${if (prefs.pitchHz >= 0) "+${prefs.pitchHz}" else prefs.pitchHz} Hz",
+                            text = stringResource(R.string.settings_default_pitch, pitchText),
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Slider(
@@ -178,7 +221,7 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Giao diện đọc mặc định",
+                        text = stringResource(R.string.settings_default_theme_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -190,7 +233,7 @@ fun SettingsScreen(
                             FilterChip(
                                 selected = prefs.readerTheme == theme,
                                 onClick = { viewModel.setTheme(theme) },
-                                label = { Text(theme.label) },
+                                label = { Text(stringResource(theme.labelRes())) },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -205,19 +248,22 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "Bộ nhớ đệm Audio",
+                        text = stringResource(R.string.settings_cache_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Dung lượng đang dùng: ${formatBytes(uiState.cacheSizeBytes)} (tự động giới hạn tối đa 200 MB)",
+                        text = stringResource(
+                            R.string.settings_cache_usage,
+                            formatBytes(uiState.cacheSizeBytes)
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedButton(onClick = { viewModel.clearCache() }) {
                         Icon(Icons.Filled.DeleteSweep, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
-                        Text("Xóa bộ nhớ đệm audio")
+                        Text(stringResource(R.string.settings_cache_clear))
                     }
                 }
             }
@@ -229,12 +275,12 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        text = "TruyệnAudio v1.0.0",
+                        text = stringResource(R.string.settings_about_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Ứng dụng đọc truyện EPUB trên Android tích hợp giọng đọc AI miễn phí từ Microsoft Edge TTS (kết nối trực tiếp trên thiết bị, hỗ trợ nghe nền).",
+                        text = stringResource(R.string.settings_about_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -258,19 +304,26 @@ fun SettingsScreen(
         }
         AlertDialog(
             onDismissRequest = { showVoiceDialog = false },
-            title = { Text("Chọn giọng Edge TTS") },
+            title = { Text(stringResource(R.string.reader_select_voice_title)) },
             text = {
                 Column {
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
-                        placeholder = { Text("Tìm giọng...") },
+                        placeholder = { Text(stringResource(R.string.settings_search_voice_placeholder)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(8.dp))
                     LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
                         items(filtered, key = { it.shortName }) { voice ->
+                            val genderLabel = stringResource(
+                                if (voice.gender.equals("Female", true)) {
+                                    R.string.reader_voice_female
+                                } else {
+                                    R.string.reader_voice_male
+                                }
+                            )
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -296,7 +349,7 @@ fun SettingsScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "${voice.locale} • ${voice.gender}",
+                                        text = "${voice.locale} • $genderLabel",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -308,7 +361,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showVoiceDialog = false }) {
-                    Text("Đóng")
+                    Text(stringResource(R.string.action_close))
                 }
             }
         )

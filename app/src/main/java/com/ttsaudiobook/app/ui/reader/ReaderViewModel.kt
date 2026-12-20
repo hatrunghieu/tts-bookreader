@@ -3,6 +3,7 @@ package com.ttsaudiobook.app.ui.reader
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.ttsaudiobook.app.R
 import com.ttsaudiobook.app.data.BookRepository
 import com.ttsaudiobook.app.data.ReaderTheme
 import com.ttsaudiobook.app.data.UserPreferences
@@ -14,6 +15,7 @@ import com.ttsaudiobook.app.playback.TtsPlaybackState
 import com.ttsaudiobook.app.tts.EdgeTtsClient
 import com.ttsaudiobook.app.tts.EdgeTtsConstants
 import com.ttsaudiobook.app.tts.EdgeVoice
+import com.ttsaudiobook.app.ui.i18n.UiText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -30,7 +32,7 @@ data class ReaderUiState(
     val isLoading: Boolean = true,
     val voices: List<EdgeVoice> = EdgeTtsConstants.FALLBACK_VOICES,
     val isLoadingVoices: Boolean = false,
-    val toastMessage: String? = null
+    val toastMessage: UiText? = null
 ) {
     val currentChapter: ChapterEntity? get() = chapters.getOrNull(currentChapterIndex)
 }
@@ -61,7 +63,9 @@ class ReaderViewModel(
             val book = bookRepository.getBook(bookId)
             val chapters = bookRepository.getChapters(bookId)
             if (book == null || chapters.isEmpty()) {
-                _uiState.update { it.copy(isLoading = false, toastMessage = "Không thể mở truyện") }
+                _uiState.update {
+                    it.copy(isLoading = false, toastMessage = UiText.Res(R.string.reader_open_error))
+                }
                 return@launch
             }
             val activeState = playbackManager.state.value
@@ -208,7 +212,7 @@ class ReaderViewModel(
                 _uiState.update {
                     it.copy(
                         isLoadingVoices = false,
-                        toastMessage = "Đang dùng danh sách giọng cơ bản (offline)"
+                        toastMessage = UiText.Res(R.string.reader_offline_voices_toast)
                     )
                 }
             }
@@ -217,7 +221,7 @@ class ReaderViewModel(
 
     fun previewVoice(shortName: String) {
         playbackManager.previewVoice(shortName) { err ->
-            _uiState.update { it.copy(toastMessage = err) }
+            _uiState.update { it.copy(toastMessage = UiText.Plain(err)) }
         }
     }
 
