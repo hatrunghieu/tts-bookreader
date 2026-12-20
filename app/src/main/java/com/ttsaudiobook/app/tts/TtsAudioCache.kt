@@ -29,7 +29,7 @@ class TtsAudioCache(
         rate: String = "+0%",
         pitch: String = "+0Hz"
     ): String {
-        val raw = "$voice|$rate|$pitch|$text"
+        val raw = "v2|$voice|$rate|$pitch|$text"
         val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
         return digest.joinToString("") { "%02x".format(it) }
     }

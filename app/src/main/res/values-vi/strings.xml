@@ -102,7 +102,7 @@
     <string name="settings_cache_usage">Dung lượng đang dùng: %1$s (tự động giới hạn tối đa 200 MB)</string>
     <string name="settings_cache_clear">Xóa bộ nhớ đệm audio</string>
     <string name="settings_cache_cleared">Đã xóa bộ nhớ đệm audio</string>
-    <string name="settings_about_title">TTS BookReader v1.1.0</string>
+    <string name="settings_about_title">TTS BookReader v1.1.1</string>
     <string name="settings_about_body">Ứng dụng đọc truyện EPUB trên Android tích hợp giọng đọc AI miễn phí từ Microsoft Edge TTS (kết nối trực tiếp trên thiết bị, hỗ trợ nghe nền).</string>
     <string name="settings_search_voice_placeholder">Tìm giọng...</string>
 

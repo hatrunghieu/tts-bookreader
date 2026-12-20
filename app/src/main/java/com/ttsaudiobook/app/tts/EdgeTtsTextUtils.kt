@@ -19,6 +19,34 @@ object EdgeTtsTextUtils {
         return sb.toString()
     }
 
+    private val COLON_QUOTE_REGEX = Regex(""":\s*["“”„«»「『]""")
+    private val QUOTE_CHARS = setOf('"', '“', '”', '„', '«', '»', '「', '」', '『', '』')
+    private val WHITESPACE_REGEX = Regex("""\s+""")
+    private val FULL_VOICE_LOCALE_REGEX = Regex("""^Microsoft Server Speech Text to Speech Voice \(([^,\s]+),""")
+
+    /**
+     * Normalizes punctuation that causes prosody glitches / distortion in Edge TTS
+     * neural voices (especially Vietnamese voices on `a b c: "d e f"`).
+     * Applied only to the speech payload — displayed book text stays untouched.
+     */
+    fun normalizeForSpeech(text: String): String {
+        val colonNormalized = COLON_QUOTE_REGEX.replace(text, ", ")
+        val sb = StringBuilder(colonNormalized.length)
+        for (i in colonNormalized.indices) {
+            val ch = colonNormalized[i]
+            if (ch in QUOTE_CHARS) {
+                val prevAlnum = i > 0 && colonNormalized[i - 1].isLetterOrDigit()
+                val nextAlnum = i + 1 < colonNormalized.length && colonNormalized[i + 1].isLetterOrDigit()
+                if (prevAlnum && nextAlnum) {
+                    sb.append(' ')
+                }
+            } else {
+                sb.append(ch)
+            }
+        }
+        return WHITESPACE_REGEX.replace(sb.toString(), " ").trim()
+    }
+
     fun escapeXml(text: String): String {
         val sb = StringBuilder(text.length + 16)
         for (ch in text) {
@@ -26,12 +54,24 @@ object EdgeTtsTextUtils {
                 '&' -> sb.append("&amp;")
                 '<' -> sb.append("&lt;")
                 '>' -> sb.append("&gt;")
-                '\'' -> sb.append("&apos;")
-                '"' -> sb.append("&quot;")
                 else -> sb.append(ch)
             }
         }
         return sb.toString()
+    }
+
+    fun extractVoiceLocale(voice: String): String {
+        val trimmed = voice.trim()
+        FULL_VOICE_LOCALE_REGEX.find(trimmed)?.let { return it.groupValues[1] }
+        val match = VOICE_REGEX.matchEntire(trimmed) ?: return "en-US"
+        val lang = match.groupValues[1]
+        var region = match.groupValues[2]
+        val name = match.groupValues[3]
+        val dashIdx = name.indexOf('-')
+        if (dashIdx != -1) {
+            region = "$region-${name.substring(0, dashIdx)}"
+        }
+        return "$lang-$region"
     }
 
     fun formatVoiceName(shortName: String): String {

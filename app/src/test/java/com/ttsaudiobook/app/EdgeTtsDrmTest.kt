@@ -84,4 +84,34 @@ class EdgeTtsDrmTest {
         assertTrue(EdgeTtsTextUtils.estimateDurationSeconds("Xin chào") >= 1.5)
         assertTrue(EdgeTtsTextUtils.estimateDurationSeconds("a".repeat(2000)) <= 45.0)
     }
+
+    @Test
+    fun normalizeForSpeech_andEscapeXml_andExtractLocale() {
+        assertEquals(
+            "Hắn nói, Đi thôi!",
+            EdgeTtsTextUtils.normalizeForSpeech("""Hắn nói: "Đi thôi!"""")
+        )
+        assertEquals(
+            "a b c, d e f",
+            EdgeTtsTextUtils.normalizeForSpeech("a b c: “d e f”")
+        )
+        assertEquals(
+            "Anh hỏi “có phải” không?",
+            "Anh hỏi “có phải” không?"
+        )
+        assertEquals(
+            "Anh hỏi có phải không?",
+            EdgeTtsTextUtils.normalizeForSpeech("Anh hỏi “có phải” không?")
+        )
+        assertEquals(
+            "a &amp; b &lt;c&gt; \"d\" 'e'",
+            EdgeTtsTextUtils.escapeXml("a & b <c> \"d\" 'e'")
+        )
+        assertEquals("vi-VN", EdgeTtsTextUtils.extractVoiceLocale("vi-VN-HoaiMyNeural"))
+        assertEquals("en-US", EdgeTtsTextUtils.extractVoiceLocale("en-US-EmmaMultilingualNeural"))
+        assertEquals(
+            "vi-VN",
+            EdgeTtsTextUtils.extractVoiceLocale("Microsoft Server Speech Text to Speech Voice (vi-VN, HoaiMyNeural)")
+        )
+    }
 }

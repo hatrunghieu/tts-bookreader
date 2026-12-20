@@ -125,7 +125,9 @@ class EdgeTtsClient(
         volume: String = "+0%",
         outputFile: File
     ): File = withContext(Dispatchers.IO) {
-        val cleaned = EdgeTtsTextUtils.removeIncompatibleCharacters(text)
+        val cleaned = EdgeTtsTextUtils.normalizeForSpeech(
+            EdgeTtsTextUtils.removeIncompatibleCharacters(text)
+        )
         if (!EdgeTtsTextUtils.isSpeakable(cleaned)) {
             throw EdgeTtsNoAudioException("Đoạn văn bản không có ký tự đọc được")
         }
@@ -136,6 +138,7 @@ class EdgeTtsClient(
         }
 
         val fullVoice = EdgeTtsTextUtils.formatVoiceName(voice)
+        val xmlLang = EdgeTtsTextUtils.extractVoiceLocale(voice)
         outputFile.parentFile?.mkdirs()
         val tempFile = File(outputFile.parentFile, "${outputFile.name}.${UUID.randomUUID().toString().take(8)}.tmp")
         var totalBytes = 0L
@@ -146,6 +149,7 @@ class EdgeTtsClient(
                     val bytesWritten = synthesizeChunkWithRetry(
                         escapedText = chunk,
                         fullVoice = fullVoice,
+                        xmlLang = xmlLang,
                         rate = rate,
                         pitch = pitch,
                         volume = volume,
@@ -174,6 +178,7 @@ class EdgeTtsClient(
     private suspend fun synthesizeChunkWithRetry(
         escapedText: String,
         fullVoice: String,
+        xmlLang: String,
         rate: String,
         pitch: String,
         volume: String,
@@ -198,6 +203,7 @@ class EdgeTtsClient(
                     baseWssUrl = endpoint,
                     escapedText = escapedText,
                     fullVoice = fullVoice,
+                    xmlLang = xmlLang,
                     rate = rate,
                     pitch = pitch,
                     volume = volume,
@@ -233,6 +239,7 @@ class EdgeTtsClient(
         baseWssUrl: String,
         escapedText: String,
         fullVoice: String,
+        xmlLang: String,
         rate: String,
         pitch: String,
         volume: String,
@@ -248,7 +255,7 @@ class EdgeTtsClient(
         EdgeTtsConstants.WSS_HEADERS.forEach { (k, v) -> reqBuilder.addHeader(k, v) }
         reqBuilder.addHeader("Cookie", "muid=${EdgeTtsDrm.generateMuid()};")
 
-        val ssml = buildSsml(fullVoice, pitch, rate, volume, escapedText)
+        val ssml = buildSsml(fullVoice, xmlLang, pitch, rate, volume, escapedText)
         val buffer = ByteArrayOutputStream()
         val finished = AtomicBoolean(false)
         val turnEnded = AtomicBoolean(false)
@@ -419,12 +426,13 @@ class EdgeTtsClient(
 
     private fun buildSsml(
         fullVoice: String,
+        xmlLang: String,
         pitch: String,
         rate: String,
         volume: String,
         escapedText: String
     ): String {
-        return "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'>" +
+        return "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='$xmlLang'>" +
             "<voice name='$fullVoice'>" +
             "<prosody pitch='$pitch' rate='$rate' volume='$volume'>" +
             escapedText +

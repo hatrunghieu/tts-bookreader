@@ -40,7 +40,7 @@ class EdgeTtsLiveSmokeTest {
         val startMs = System.currentTimeMillis()
         val outFile = tempFolder.newFile("vi_test.mp3")
         tts.synthesizeToFile(
-            text = "Xin chào, đây là ứng dụng đọc truyện sử dụng giọng nói Edge TTS qua máy chủ tốc độ cao.",
+            text = """Hắn mỉm cười nói: "Xin chào, đây là thử nghiệm đọc truyện." """,
             voice = EdgeTtsConstants.DEFAULT_VOICE,
             rate = "+0%",
             pitch = "+0Hz",
