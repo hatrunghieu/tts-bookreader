@@ -62,7 +62,16 @@
     <string name="reader_listen_cd">Nghe đọc</string>
     <string name="reader_toc_title">Mục lục (%1$d chương)</string>
     <string name="reader_toc_search_placeholder">Tìm chương...</string>
+    <string name="reader_toc_reading_badge">Đang đọc</string>
+    <string name="reader_toc_current_chapter">Đang đọc: %1$s</string>
     <string name="reader_paragraph_count">%1$d đoạn</string>
+    <string name="reader_pull_prev_more">Kéo mạnh hơn để về chương trước</string>
+    <string name="reader_pull_prev_release">Thả ra để về: %1$s</string>
+    <string name="reader_pull_next_more">Kéo mạnh hơn để sang chương tiếp</string>
+    <string name="reader_pull_next_release">Thả ra để sang: %1$s</string>
+    <string name="reader_swipe_prev_hint">Chương trước</string>
+    <string name="reader_swipe_next_hint">Chương tiếp</string>
+    <string name="reader_swipe_release">Thả ra để chuyển</string>
     <string name="reader_appearance_title">Giao diện đọc</string>
     <string name="reader_font_size">Cỡ chữ: %1$dsp</string>
     <string name="reader_line_spacing">Giãn dòng: %1$.1fx</string>
@@ -93,7 +102,7 @@
     <string name="settings_cache_usage">Dung lượng đang dùng: %1$s (tự động giới hạn tối đa 200 MB)</string>
     <string name="settings_cache_clear">Xóa bộ nhớ đệm audio</string>
     <string name="settings_cache_cleared">Đã xóa bộ nhớ đệm audio</string>
-    <string name="settings_about_title">TTS BookReader v1.0.0</string>
+    <string name="settings_about_title">TTS BookReader v1.1.0</string>
     <string name="settings_about_body">Ứng dụng đọc truyện EPUB trên Android tích hợp giọng đọc AI miễn phí từ Microsoft Edge TTS (kết nối trực tiếp trên thiết bị, hỗ trợ nghe nền).</string>
     <string name="settings_search_voice_placeholder">Tìm giọng...</string>
 

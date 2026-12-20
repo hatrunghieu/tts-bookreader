@@ -62,7 +62,16 @@
     <string name="reader_listen_cd">Listen</string>
     <string name="reader_toc_title">Table of Contents (%1$d chapters)</string>
     <string name="reader_toc_search_placeholder">Search chapters...</string>
+    <string name="reader_toc_reading_badge">Reading</string>
+    <string name="reader_toc_current_chapter">Current: %1$s</string>
     <string name="reader_paragraph_count">%1$d paragraphs</string>
+    <string name="reader_pull_prev_more">Pull harder for previous chapter</string>
+    <string name="reader_pull_prev_release">Release for: %1$s</string>
+    <string name="reader_pull_next_more">Pull harder for next chapter</string>
+    <string name="reader_pull_next_release">Release for: %1$s</string>
+    <string name="reader_swipe_prev_hint">Previous chapter</string>
+    <string name="reader_swipe_next_hint">Next chapter</string>
+    <string name="reader_swipe_release">Release to switch</string>
     <string name="reader_appearance_title">Reading Appearance</string>
     <string name="reader_font_size">Font size: %1$dsp</string>
     <string name="reader_line_spacing">Line spacing: %1$.1fx</string>
@@ -93,7 +102,7 @@
     <string name="settings_cache_usage">Used: %1$s (auto-limited to 200 MB)</string>
     <string name="settings_cache_clear">Clear audio cache</string>
     <string name="settings_cache_cleared">Audio cache cleared</string>
-    <string name="settings_about_title">TTS BookReader v1.0.0</string>
+    <string name="settings_about_title">TTS BookReader v1.1.0</string>
     <string name="settings_about_body">An Android EPUB ebook reader with free Microsoft Edge TTS neural voices (direct on-device streaming with background playback).</string>
     <string name="settings_search_voice_placeholder">Search voices...</string>
 
