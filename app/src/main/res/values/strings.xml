@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">TruyenAudio</string>
+    <string name="app_name">TTS BookReader</string>
 
     <!-- Common -->
     <string name="action_back">Back</string>
@@ -93,7 +93,7 @@
     <string name="settings_cache_usage">Used: %1$s (auto-limited to 200 MB)</string>
     <string name="settings_cache_clear">Clear audio cache</string>
     <string name="settings_cache_cleared">Audio cache cleared</string>
-    <string name="settings_about_title">TruyenAudio v1.0.0</string>
+    <string name="settings_about_title">TTS BookReader v1.0.0</string>
     <string name="settings_about_body">An Android EPUB ebook reader with free Microsoft Edge TTS neural voices (direct on-device streaming with background playback).</string>
     <string name="settings_search_voice_placeholder">Search voices...</string>
 

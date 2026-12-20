@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "TruyenAudio"
+rootProject.name = "tts-bookreader"
 include(":app")

@@ -1,8 +1,12 @@
-# TruyenAudio (TruyệnAudio)
+# tts-bookreader (TTS BookReader)
 
 Native Android EPUB ebook reader with direct on-device **Microsoft Edge TTS** neural audiobook playback.
 
 > Ứng dụng đọc truyện EPUB trên Android hỗ trợ nghe audio mượt mà thông qua giọng đọc AI miễn phí của Microsoft Edge TTS (hỗ trợ song ngữ **English / Tiếng Việt**).
+
+## Download
+
+Download the latest installable Android APK from [GitHub Releases](https://github.com/hatrunghieu/tts-bookreader/releases/latest).
 
 ## Features
 
@@ -40,9 +44,14 @@ Requires JDK 17 and Android SDK (API 35, Build-Tools 35.0.0).
 
 # Build debug APK
 ./gradlew assembleDebug
+
+# Build signed release APK
+./gradlew assembleRelease
 ```
 
-Output APK: `app/build/outputs/apk/debug/app-debug.apk`
+Output APKs:
+- Debug: `app/build/outputs/apk/debug/app-debug.apk`
+- Release: `app/build/outputs/apk/release/app-release.apk`
 
 ## License
 

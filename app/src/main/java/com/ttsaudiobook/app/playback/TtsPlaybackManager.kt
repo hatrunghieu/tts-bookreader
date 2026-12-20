@@ -849,9 +849,9 @@ class TtsPlaybackManager(
         previewJob = scope.launch {
             try {
                 val sample = if (voiceShortName.startsWith("vi", ignoreCase = true)) {
-                    "Xin chào, đây là giọng đọc thử của ứng dụng Truyện Audio."
+                    "Xin chào, đây là giọng đọc thử của ứng dụng TTS BookReader."
                 } else {
-                    "Hello, this is a voice preview from Truyen Audio."
+                    "Hello, this is a voice preview from TTS BookReader."
                 }
                 val file = audioCache.getOrSynthesize(
                     text = sample,
