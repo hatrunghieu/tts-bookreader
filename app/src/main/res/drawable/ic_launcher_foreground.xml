@@ -1,0 +1,35 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Open book shape -->
+    <path
+        android:fillColor="#FFF8EE"
+        android:pathData="M30,38 C30,36 31.8,34.5 34,34.5 L49,34.5 C51.5,34.5 53.5,36 54,38 L54,70 C53,68.5 51,67.5 48.5,67.5 L33,67.5 C31.2,67.5 30,66.2 30,64.5 Z" />
+    <path
+        android:fillColor="#F4E4C8"
+        android:pathData="M78,38 C78,36 76.2,34.5 74,34.5 L59,34.5 C56.5,34.5 54.5,36 54,38 L54,70 C55,68.5 57,67.5 59.5,67.5 L75,67.5 C76.8,67.5 78,66.2 78,64.5 Z" />
+    <!-- Spine -->
+    <path
+        android:fillColor="#2D4A3E"
+        android:pathData="M53,38 h2 v32 h-2 z" />
+    <!-- Headphones arc -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M34,42 C34,27 74,27 74,42"
+        android:strokeWidth="4"
+        android:strokeColor="#F4A261"
+        android:strokeLineCap="round" />
+    <!-- Headphone ear cups -->
+    <path
+        android:fillColor="#F4A261"
+        android:pathData="M30,42 h6 a2,2 0 0,1 2,2 v10 a2,2 0 0,1 -2,2 h-6 a2,2 0 0,1 -2,-2 v-10 a2,2 0 0,1 2,-2 z" />
+    <path
+        android:fillColor="#F4A261"
+        android:pathData="M72,42 h6 a2,2 0 0,1 2,2 v10 a2,2 0 0,1 -2,2 h-6 a2,2 0 0,1 -2,-2 v-10 a2,2 0 0,1 2,-2 z" />
+    <!-- Sound wave lines on book -->
+    <path
+        android:fillColor="#2D4A3E"
+        android:pathData="M37,48 h10 v2.5 h-10 z M37,54 h8 v2.5 h-8 z M61,48 h10 v2.5 h-10 z M61,54 h8 v2.5 h-8 z" />
+</vector>
