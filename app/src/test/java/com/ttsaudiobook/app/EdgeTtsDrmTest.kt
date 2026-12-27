@@ -96,10 +96,6 @@ class EdgeTtsDrmTest {
             EdgeTtsTextUtils.normalizeForSpeech("a b c: “d e f”")
         )
         assertEquals(
-            "Anh hỏi “có phải” không?",
-            "Anh hỏi “có phải” không?"
-        )
-        assertEquals(
             "Anh hỏi có phải không?",
             EdgeTtsTextUtils.normalizeForSpeech("Anh hỏi “có phải” không?")
         )
@@ -107,11 +103,30 @@ class EdgeTtsDrmTest {
             "a &amp; b &lt;c&gt; \"d\" 'e'",
             EdgeTtsTextUtils.escapeXml("a & b <c> \"d\" 'e'")
         )
+        assertEquals(
+            "a &amp; b &lt;c&gt; &quot;d&quot; &apos;e&apos;",
+            EdgeTtsTextUtils.escapeXmlAttribute("a & b <c> \"d\" 'e'")
+        )
         assertEquals("vi-VN", EdgeTtsTextUtils.extractVoiceLocale("vi-VN-HoaiMyNeural"))
         assertEquals("en-US", EdgeTtsTextUtils.extractVoiceLocale("en-US-EmmaMultilingualNeural"))
+        assertEquals("zh-CN", EdgeTtsTextUtils.extractVoiceLocale("zh-CN-liaoning-XiaobeiNeural"))
+        assertEquals("sr-Latn-RS", EdgeTtsTextUtils.extractVoiceLocale("sr-Latn-RS-NicholasNeural"))
         assertEquals(
             "vi-VN",
             EdgeTtsTextUtils.extractVoiceLocale("Microsoft Server Speech Text to Speech Voice (vi-VN, HoaiMyNeural)")
         )
+        assertEquals(
+            "zh-CN",
+            EdgeTtsTextUtils.extractVoiceLocale("Microsoft Server Speech Text to Speech Voice (zh-CN-liaoning, XiaobeiNeural)")
+        )
+        assertEquals(
+            "Microsoft Server Speech Text to Speech Voice (en-US, StandardA)",
+            EdgeTtsTextUtils.formatVoiceName("en-US-StandardA")
+        )
+        assertEquals(
+            "Microsoft Server Speech Text to Speech Voice (vi-VN, HoaiMyNeural)",
+            EdgeTtsTextUtils.formatVoiceName("invalid-voice-name")
+        )
+        assertEquals("vi-VN", EdgeTtsTextUtils.extractVoiceLocale("invalid-voice-name"))
     }
 }

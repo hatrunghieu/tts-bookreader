@@ -1,6 +1,9 @@
 package com.ttsaudiobook.app.ui.reader
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -9,6 +12,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -69,6 +75,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -90,6 +97,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,6 +105,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ttsaudiobook.app.R
 import com.ttsaudiobook.app.data.ReaderTheme
@@ -118,8 +127,26 @@ fun ReaderScreen(
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
     val palette = prefs.readerTheme.palette()
     val context = LocalContext.current
+    val view = LocalView.current
+    val systemDark = isSystemInDarkTheme()
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
+
+    DisposableEffect(palette.isDark, systemDark, view) {
+        val window = view.context.findActivity()?.window
+        if (window != null) {
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !palette.isDark
+            controller.isAppearanceLightNavigationBars = !palette.isDark
+        }
+        onDispose {
+            if (window != null) {
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !systemDark
+                controller.isAppearanceLightNavigationBars = !systemDark
+            }
+        }
+    }
 
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -252,9 +279,10 @@ fun ReaderScreen(
     } else -1
 
     // Auto-scroll to currently spoken paragraph
+    val highlightScrollOffsetPx = with(density) { -48.dp.roundToPx() }
     LaunchedEffect(highlightedParagraph, uiState.currentChapterIndex, uiState.paragraphs.size) {
         if (highlightedParagraph in uiState.paragraphs.indices) {
-            listState.animateScrollToItem(index = highlightedParagraph + 1, scrollOffset = -140)
+            listState.animateScrollToItem(index = highlightedParagraph + 1, scrollOffset = highlightScrollOffsetPx)
         }
     }
 
@@ -632,6 +660,7 @@ fun ReaderScreen(
                 pitchHz = prefs.pitchHz,
                 sleepRemainingMs = playbackState.sleepTimerRemainingMs,
                 sleepEndOfChapter = playbackState.sleepAtEndOfChapter,
+                sleepSelectedMinutes = playbackState.sleepTimerSelectedMinutes,
                 onSelectVoice = viewModel::setVoice,
                 onPreviewVoice = viewModel::previewVoice,
                 onRateChange = viewModel::setSpeechRate,
@@ -741,7 +770,7 @@ private fun AudioControlBar(
                                 if (sleepEndOfChapter) stringResource(R.string.reader_sleep_end_chapter)
                                 else stringResource(
                                     R.string.reader_sleep_chip_minutes,
-                                    ((sleepRemainingMs ?: 0L) / 60000L) + 1
+                                    (((sleepRemainingMs ?: 0L) + 59_999L) / 60_000L).coerceAtLeast(1L)
                                 )
                             )
                         },
@@ -1058,6 +1087,7 @@ private fun VoiceAndTimerSheetContent(
     pitchHz: Int,
     sleepRemainingMs: Long?,
     sleepEndOfChapter: Boolean,
+    sleepSelectedMinutes: Int?,
     onSelectVoice: (String) -> Unit,
     onPreviewVoice: (String) -> Unit,
     onRateChange: (Float) -> Unit,
@@ -1121,7 +1151,9 @@ private fun VoiceAndTimerSheetContent(
             fontWeight = FontWeight.SemiBold
         )
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             val options = listOf(
@@ -1135,8 +1167,7 @@ private fun VoiceAndTimerSheetContent(
                 val isSelected = when (minutes) {
                     null -> sleepRemainingMs == null && !sleepEndOfChapter
                     0 -> sleepEndOfChapter
-                    else -> sleepRemainingMs != null && !sleepEndOfChapter &&
-                        ((sleepRemainingMs / 60_000L) in (minutes - 15)..minutes)
+                    else -> !sleepEndOfChapter && sleepRemainingMs != null && sleepSelectedMinutes == minutes
                 }
                 FilterChip(
                     selected = isSelected,
@@ -1216,4 +1247,10 @@ private fun VoiceAndTimerSheetContent(
             }
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

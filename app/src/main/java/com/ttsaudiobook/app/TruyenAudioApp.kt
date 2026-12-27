@@ -29,8 +29,12 @@ class AppContainer(context: Context) {
         .build()
 
     val database: AppDatabase = AppDatabase.getInstance(appContext)
-    val bookRepository: BookRepository = BookRepository(appContext, database)
     val prefsRepository: UserPreferencesRepository = UserPreferencesRepository(appContext)
+    val bookRepository: BookRepository = BookRepository(
+        context = appContext,
+        database = database,
+        languageProvider = { prefsRepository.currentPreferences().appLanguage }
+    )
     val edgeTtsClient: EdgeTtsClient = EdgeTtsClient(okHttpClient)
     val audioCache: TtsAudioCache = TtsAudioCache(appContext.cacheDir, edgeTtsClient)
     val playbackManager: TtsPlaybackManager = TtsPlaybackManager(
@@ -39,6 +43,10 @@ class AppContainer(context: Context) {
         audioCache = audioCache,
         prefsRepository = prefsRepository
     )
+
+    init {
+        audioCache.protectedFilePathsProvider = { playbackManager.activeQueuedFilePaths() }
+    }
 }
 
 class TruyenAudioApp : Application() {

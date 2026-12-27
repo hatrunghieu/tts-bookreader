@@ -5,7 +5,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -22,6 +24,10 @@ class TtsAudioCache(
     private val inFlight = ConcurrentHashMap<String, CompletableDeferred<File>>()
     private val cacheScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val synthesisSemaphore = Semaphore(maxConcurrentRequests)
+    private val evictionMutex = Mutex()
+
+    @Volatile
+    var protectedFilePathsProvider: () -> Set<String> = { emptySet() }
 
     fun cacheKey(
         text: String,
@@ -29,7 +35,7 @@ class TtsAudioCache(
         rate: String = "+0%",
         pitch: String = "+0Hz"
     ): String {
-        val raw = "v2|$voice|$rate|$pitch|$text"
+        val raw = "v3|$voice|$rate|$pitch|$text"
         val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
         return digest.joinToString("") { "%02x".format(it) }
     }
@@ -147,20 +153,33 @@ class TtsAudioCache(
 
     suspend fun getCacheSizeBytes(): Long = withContext(Dispatchers.IO) {
         if (!cacheDir.exists()) return@withContext 0L
-        cacheDir.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
+        cacheDir.listFiles()?.filter { it.isFile && it.extension == "mp3" }?.sumOf { it.length() } ?: 0L
     }
 
     suspend fun clearCache() = withContext(Dispatchers.IO) {
-        cacheDir.listFiles()?.forEach { it.delete() }
+        evictionMutex.withLock {
+            val protectedPaths = protectedFilePathsProvider()
+            cacheDir.listFiles()?.forEach { file ->
+                if (file.isFile && file.extension == "mp3") {
+                    val key = file.nameWithoutExtension
+                    if (!inFlight.containsKey(key) && file.absolutePath !in protectedPaths) {
+                        file.delete()
+                    }
+                }
+            }
+        }
     }
 
-    private fun evictIfNeeded() {
-        val files = cacheDir.listFiles()?.filter { it.isFile && it.extension == "mp3" } ?: return
+    private suspend fun evictIfNeeded() = evictionMutex.withLock {
+        val files = cacheDir.listFiles()?.filter { it.isFile && it.extension == "mp3" } ?: return@withLock
         var total = files.sumOf { it.length() }
-        if (total <= maxCacheBytes) return
+        if (total <= maxCacheBytes) return@withLock
+        val protectedPaths = protectedFilePathsProvider()
         val sorted = files.sortedBy { it.lastModified() }
         for (file in sorted) {
             if (total <= maxCacheBytes * 8 / 10) break
+            val key = file.nameWithoutExtension
+            if (inFlight.containsKey(key) || file.absolutePath in protectedPaths) continue
             val size = file.length()
             if (file.delete()) {
                 total -= size

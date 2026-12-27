@@ -4,10 +4,14 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.room.withTransaction
+import com.ttsaudiobook.app.R
 import com.ttsaudiobook.app.data.db.AppDatabase
 import com.ttsaudiobook.app.data.db.BookEntity
 import com.ttsaudiobook.app.data.db.ChapterEntity
+import com.ttsaudiobook.app.epub.EpubErrorCode
+import com.ttsaudiobook.app.epub.EpubImportException
 import com.ttsaudiobook.app.epub.EpubParser
+import com.ttsaudiobook.app.ui.i18n.withAppLanguage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -17,8 +21,13 @@ import java.util.UUID
 
 class BookRepository(
     private val context: Context,
-    private val database: AppDatabase
+    private val database: AppDatabase,
+    private val languageProvider: suspend () -> AppLanguage = { AppLanguage.SYSTEM }
 ) {
+    companion object {
+        private const val MAX_EPUB_BYTES = 100L * 1024L * 1024L
+    }
+
     private val bookDao = database.bookDao()
     private val chapterDao = database.chapterDao()
     private val booksRootDir = File(context.filesDir, "books").apply { mkdirs() }
@@ -53,26 +62,59 @@ class BookRepository(
         val sourceFile = File(bookDir, "source.epub")
 
         try {
+            val localizedContext = context.withAppLanguage(languageProvider())
             val displayName = queryDisplayName(uri)
             val input = context.contentResolver.openInputStream(uri)
-                ?: throw IllegalArgumentException("Không thể mở file đã chọn")
+                ?: throw EpubImportException(
+                    EpubErrorCode.CANNOT_OPEN_FILE,
+                    "Cannot open the selected file"
+                )
             input.use { ins ->
-                FileOutputStream(sourceFile).use { outs -> ins.copyTo(outs) }
+                FileOutputStream(sourceFile).use { outs ->
+                    val buffer = ByteArray(8192)
+                    var total = 0L
+                    while (true) {
+                        val read = ins.read(buffer)
+                        if (read == -1) break
+                        total += read
+                        if (total > MAX_EPUB_BYTES) {
+                            throw EpubImportException(
+                                EpubErrorCode.FILE_TOO_LARGE,
+                                "EPUB file exceeds maximum allowed size"
+                            )
+                        }
+                        outs.write(buffer, 0, read)
+                    }
+                }
             }
             if (sourceFile.length() == 0L) {
-                throw IllegalArgumentException("File EPUB rỗng")
+                throw EpubImportException(
+                    EpubErrorCode.EMPTY_FILE,
+                    "EPUB file is empty"
+                )
             }
 
-            val parsed = EpubParser.parse(sourceFile, bookDir)
+            val fallbackTitle = displayName?.substringBeforeLast('.')?.trim().orEmpty()
+            val parsed = EpubParser.parse(
+                epubFile = sourceFile,
+                outputBookDir = bookDir,
+                fallbackTitle = fallbackTitle,
+                chapterTitleFormatter = { num ->
+                    localizedContext.getString(R.string.mini_player_chapter_fallback, num)
+                }
+            )
             val resolvedTitle = parsed.title.ifBlank {
-                displayName?.substringBeforeLast('.') ?: "Truyện mới"
+                localizedContext.getString(R.string.book_untitled)
+            }
+            val resolvedAuthor = parsed.author.ifBlank {
+                localizedContext.getString(R.string.book_unknown_author)
             }
 
             val now = System.currentTimeMillis()
             val bookEntity = BookEntity(
                 id = bookId,
                 title = resolvedTitle,
-                author = parsed.author,
+                author = resolvedAuthor,
                 language = parsed.language,
                 coverPath = parsed.coverPath,
                 bookDirPath = bookDir.absolutePath,

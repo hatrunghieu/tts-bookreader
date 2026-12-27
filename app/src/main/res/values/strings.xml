@@ -102,7 +102,7 @@
     <string name="settings_cache_usage">Used: %1$s (auto-limited to 200 MB)</string>
     <string name="settings_cache_clear">Clear audio cache</string>
     <string name="settings_cache_cleared">Audio cache cleared</string>
-    <string name="settings_about_title">TTS BookReader v1.1.1</string>
+    <string name="settings_about_title">TTS BookReader v1.1.2</string>
     <string name="settings_about_body">An Android EPUB ebook reader with free Microsoft Edge TTS neural voices (direct on-device streaming with background playback).</string>
     <string name="settings_search_voice_placeholder">Search voices...</string>
 
@@ -115,4 +115,20 @@
     <string name="playback_error_consecutive">Unable to read consecutive paragraphs</string>
     <string name="playback_error_edge_connect">Unable to connect to Edge TTS</string>
     <string name="playback_error_preview">Unable to preview voice</string>
+    <string name="playback_error_timeout">Edge TTS timed out (no response)</string>
+    <string name="playback_error_http">Edge TTS error (HTTP %1$d)</string>
+    <string name="playback_error_closed_early">Edge TTS connection closed unexpectedly (code %1$d)</string>
+
+    <!-- Book & EPUB import -->
+    <string name="book_untitled">Untitled Book</string>
+    <string name="book_unknown_author">Unknown author</string>
+    <string name="epub_error_cannot_open">Cannot open the selected file</string>
+    <string name="epub_error_empty">EPUB file is empty</string>
+    <string name="epub_error_too_large">EPUB file is too large (max 100 MB)</string>
+    <string name="epub_error_missing_container">Invalid EPUB: missing META-INF/container.xml</string>
+    <string name="epub_error_missing_opf_path">Invalid EPUB: missing OPF path</string>
+    <string name="epub_error_missing_opf_file">Invalid EPUB: OPF file not found</string>
+    <string name="epub_error_empty_spine">Invalid EPUB: empty spine</string>
+    <string name="epub_error_no_chapters">No readable text chapters found in EPUB</string>
+    <string name="epub_error_entry_too_large">EPUB contains an oversized entry</string>
 </resources>

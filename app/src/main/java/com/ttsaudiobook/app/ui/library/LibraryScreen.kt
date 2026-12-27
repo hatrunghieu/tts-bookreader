@@ -52,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -70,8 +71,9 @@ import coil.compose.AsyncImage
 import com.ttsaudiobook.app.R
 import com.ttsaudiobook.app.data.db.BookEntity
 import com.ttsaudiobook.app.playback.TtsPlaybackState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
-import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -414,8 +416,13 @@ private fun BookCover(
     coverPath: String?,
     modifier: Modifier = Modifier
 ) {
-    val file = coverPath?.let { File(it) }
-    if (file != null && file.exists()) {
+    val coverFile by produceState<File?>(initialValue = null, key1 = coverPath) {
+        value = withContext(Dispatchers.IO) {
+            coverPath?.let(::File)?.takeIf { it.exists() }
+        }
+    }
+    val file = coverFile
+    if (file != null) {
         AsyncImage(
             model = file,
             contentDescription = title,
@@ -429,7 +436,7 @@ private fun BookCover(
             Color(0xFF2B4162) to Color(0xFF4F6D9A),
             Color(0xFF6B3E52) to Color(0xFF9C607B)
         )
-        val (c1, c2) = palettes[abs(title.hashCode()) % palettes.size]
+        val (c1, c2) = palettes[Math.floorMod(title.hashCode(), palettes.size)]
         val initials = title.split(Regex("\\s+"))
             .filter { it.isNotBlank() }
             .take(2)

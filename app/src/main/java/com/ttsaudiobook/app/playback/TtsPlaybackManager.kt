@@ -21,6 +21,8 @@ import com.ttsaudiobook.app.data.BookRepository
 import com.ttsaudiobook.app.data.UserPreferencesRepository
 import com.ttsaudiobook.app.data.db.BookEntity
 import com.ttsaudiobook.app.data.db.ChapterEntity
+import com.ttsaudiobook.app.tts.EdgeTtsErrorCode
+import com.ttsaudiobook.app.tts.EdgeTtsException
 import com.ttsaudiobook.app.tts.EdgeTtsNoAudioException
 import com.ttsaudiobook.app.tts.EdgeTtsTextUtils
 import com.ttsaudiobook.app.tts.TtsAudioCache
@@ -71,7 +73,15 @@ class TtsPlaybackManager(
         val paragraphIndex: Int,
         val text: String,
         val chapterTitle: String,
-        val totalParagraphsInChapter: Int
+        val totalParagraphsInChapter: Int,
+        val filePath: String
+    )
+
+    private data class PendingStartRequest(
+        val bookId: String,
+        val chapterIndex: Int,
+        val paragraphIndex: Int,
+        val autoPlay: Boolean
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -95,16 +105,42 @@ class TtsPlaybackManager(
     private var voiceRestartJob: Job? = null
     private val queueSignal = Channel<Unit>(Channel.CONFLATED)
 
-    private var pendingStartRequest: Triple<String, Int, Int>? = null
+    private var pendingStartRequest: PendingStartRequest? = null
     private var userWantsPlaying: Boolean = false
+    private var prefsLoaded: Boolean = false
+    private var feederTerminalError: String? = null
     private var activeVoice: String = "vi-VN-HoaiMyNeural"
     private var activeSpeed: Float = 1.0f
     private var activePitchHz: Int = 0
     private var activeLanguage: AppLanguage = AppLanguage.SYSTEM
 
+    fun activeQueuedFilePaths(): Set<String> =
+        queuedRefs.values.mapTo(HashSet()) { it.filePath }
+
     private fun localizedString(resId: Int, vararg args: Any): String {
         val ctx = context.withAppLanguage(activeLanguage)
         return if (args.isEmpty()) ctx.getString(resId) else ctx.getString(resId, *args)
+    }
+
+    private fun formatTtsError(e: Throwable): String {
+        if (e is EdgeTtsException) {
+            return when (e.errorCode) {
+                EdgeTtsErrorCode.TIMEOUT -> localizedString(R.string.playback_error_timeout)
+                EdgeTtsErrorCode.HTTP_ERROR -> {
+                    val code = e.httpCode
+                    if (code != null) localizedString(R.string.playback_error_http, code)
+                    else localizedString(R.string.playback_error_edge_connect)
+                }
+                EdgeTtsErrorCode.CONNECTION_CLOSED -> {
+                    val code = e.wsCloseCode
+                    if (code != null) localizedString(R.string.playback_error_closed_early, code)
+                    else localizedString(R.string.playback_error_edge_connect)
+                }
+                EdgeTtsErrorCode.EMPTY_RESPONSE,
+                EdgeTtsErrorCode.CONNECTION_FAILED -> localizedString(R.string.playback_error_edge_connect)
+            }
+        }
+        return e.message?.takeIf { it.isNotBlank() } ?: localizedString(R.string.playback_error_edge_connect)
     }
 
     // Isolated MediaPlayer for voice previews so book playback is never disturbed
@@ -138,8 +174,20 @@ class TtsPlaybackManager(
                         queueSignal.trySend(Unit)
                         val hasMore = hasUpcomingCursorBeyondCurrent()
                         if (!hasMore) {
+                            val terminalErr = feederTerminalError
+                            feederTerminalError = null
+                            if (_state.value.sleepAtEndOfChapter) {
+                                cancelSleepTimer()
+                            }
                             userWantsPlaying = false
-                            _state.update { it.copy(isPlaying = false, isBuffering = false, bufferedAheadCount = 0) }
+                            _state.update {
+                                it.copy(
+                                    isPlaying = false,
+                                    isBuffering = false,
+                                    bufferedAheadCount = 0,
+                                    errorMessage = terminalErr
+                                )
+                            }
                         } else {
                             _state.update { it.copy(isBuffering = true, bufferedAheadCount = 0) }
                         }
@@ -161,6 +209,8 @@ class TtsPlaybackManager(
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            userWantsPlaying = false
+            feederJob?.cancel()
             _state.update {
                 it.copy(
                     isPlaying = false,
@@ -198,8 +248,10 @@ class TtsPlaybackManager(
                     applyPlaybackParameters(prefs.speechRate, prefs.pitchHz)
                 }
 
-                // Only re-synthesize when the actual voice model changes
-                if (prevVoice != prefs.voiceShortName && _state.value.hasActiveBook) {
+                // Only re-synthesize when the actual voice model changes after initial prefs load
+                val wasLoaded = prefsLoaded
+                prefsLoaded = true
+                if (wasLoaded && prevVoice != prefs.voiceShortName && _state.value.hasActiveBook) {
                     voiceRestartJob?.cancel()
                     voiceRestartJob = scope.launch {
                         delay(250L)
@@ -218,9 +270,9 @@ class TtsPlaybackManager(
         player = exoPlayer
         exoPlayer.addListener(playerListener)
         applyPlaybackParameters(activeSpeed, activePitchHz)
-        pendingStartRequest?.let { (bookId, chIdx, pIdx) ->
+        pendingStartRequest?.let { req ->
             pendingStartRequest = null
-            startPlayback(bookId, chIdx, pIdx, autoPlay = true)
+            startPlayback(req.bookId, req.chapterIndex, req.paragraphIndex, autoPlay = req.autoPlay)
         }
     }
 
@@ -228,6 +280,7 @@ class TtsPlaybackManager(
         if (player === exoPlayer) {
             exoPlayer.removeListener(playerListener)
             player = null
+            releaseMediaController()
         }
     }
 
@@ -236,18 +289,37 @@ class TtsPlaybackManager(
      * never throws ForegroundServiceDidNotStartInTimeException).
      */
     private fun ensureServiceBound() {
-        if (player != null) return
         if (controllerFuture != null) return
         try {
             val token = SessionToken(context, ComponentName(context, TtsPlaybackService::class.java))
-            val future = MediaController.Builder(context, token).buildAsync()
+            var thisFuture: ListenableFuture<MediaController>? = null
+            val future = MediaController.Builder(context, token)
+                .setListener(object : MediaController.Listener {
+                    override fun onDisconnected(controller: MediaController) {
+                        if (mediaController === controller) {
+                            mediaController = null
+                        }
+                        if (controllerFuture === thisFuture) {
+                            controllerFuture = null
+                        }
+                    }
+                })
+                .buildAsync()
+            thisFuture = future
             controllerFuture = future
             future.addListener(
                 {
                     try {
-                        mediaController = future.get()
+                        val obtained = future.get()
+                        if (controllerFuture === future) {
+                            mediaController = obtained
+                        } else {
+                            obtained.release()
+                        }
                     } catch (_: Exception) {
-                        controllerFuture = null
+                        if (controllerFuture === future) {
+                            controllerFuture = null
+                        }
                     }
                 },
                 ContextCompat.getMainExecutor(context)
@@ -289,7 +361,7 @@ class TtsPlaybackManager(
         ensureServiceBound()
 
         if (player == null) {
-            pendingStartRequest = Triple(bookId, chapterIndex, paragraphIndex)
+            pendingStartRequest = PendingStartRequest(bookId, chapterIndex, paragraphIndex, autoPlay)
             _state.update {
                 it.copy(
                     bookId = bookId,
@@ -354,7 +426,8 @@ class TtsPlaybackManager(
     private var cursorParagraph: Int = 0
     private var cursorExhausted: Boolean = false
 
-    private fun hasUpcomingCursorBeyondCurrent(): Boolean = !cursorExhausted
+    private fun hasUpcomingCursorBeyondCurrent(): Boolean =
+        !cursorExhausted && feederJob?.isActive == true
 
     private suspend fun runQueueFeeder(
         gen: Long,
@@ -363,130 +436,154 @@ class TtsPlaybackManager(
         startParagraph: Int,
         autoPlayFirst: Boolean
     ) {
+        if (!prefsLoaded) {
+            val prefs = prefsRepository.currentPreferences()
+            activeVoice = prefs.voiceShortName
+            activeSpeed = prefs.speechRate
+            activePitchHz = prefs.pitchHz
+            activeLanguage = prefs.appLanguage
+            prefsLoaded = true
+        }
         val voice = activeVoice
         cursorChapter = startChapter
         cursorParagraph = startParagraph
         cursorExhausted = false
+        feederTerminalError = null
 
         var firstItemLoaded = false
         var consecutiveErrors = 0
 
-        while (gen == sessionGeneration.get()) {
-            val activePlayer = player ?: return
+        try {
+            while (gen == sessionGeneration.get()) {
+                val activePlayer = player ?: return
 
-            // Wait while ExoPlayer already has enough upcoming items queued
-            if (firstItemLoaded && computeAheadCount(activePlayer) >= MAX_QUEUED_AHEAD) {
-                queueSignal.receive()
-                continue
-            }
-
-            // Advance to the next speakable paragraph across chapters
-            val nextRef = nextSpeakableRef(bookId)
-            if (nextRef == null) {
-                cursorExhausted = true
-                if (!firstItemLoaded && gen == sessionGeneration.get()) {
-                    _state.update {
-                        it.copy(
-                            isBuffering = false,
-                            isPlaying = false,
-                            errorMessage = localizedString(R.string.playback_error_no_readable_text)
-                        )
-                    }
+                // Wait while ExoPlayer already has enough upcoming items queued
+                if (firstItemLoaded && computeAheadCount(activePlayer) >= MAX_QUEUED_AHEAD) {
+                    queueSignal.receive()
+                    continue
                 }
-                return
-            }
 
-            // Fire bounded parallel prefetch for upcoming horizon (rate/pitch pinned to neutral)
-            scheduleParallelPrefetch(bookId, cursorChapter, cursorParagraph, voice)
-
-            try {
-                // Synthesize at neutral rate/pitch so cache survives speed/pitch tweaks
-                val mp3File = audioCache.getOrSynthesize(
-                    text = nextRef.text,
-                    voice = voice,
-                    rate = "+0%",
-                    pitch = "+0Hz"
-                )
-                if (gen != sessionGeneration.get()) return
-                consecutiveErrors = 0
-
-                val mediaItem = buildMediaItem(nextRef, mp3File)
-                queuedRefs[nextRef.mediaId] = nextRef
-
-                val p = player ?: return
-                if (!firstItemLoaded) {
-                    firstItemLoaded = true
-                    p.setMediaItem(mediaItem)
-                    applyPlaybackParameters(activeSpeed, activePitchHz)
-                    p.prepare()
-                    p.playWhenReady = autoPlayFirst
-                    _state.update {
-                        it.copy(
-                            bookId = nextRef.bookId,
-                            chapterIndex = nextRef.chapterIndex,
-                            chapterTitle = nextRef.chapterTitle,
-                            paragraphIndex = nextRef.paragraphIndex,
-                            totalParagraphs = nextRef.totalParagraphsInChapter,
-                            isBuffering = false,
-                            errorMessage = null,
-                            bufferedAheadCount = 0
-                        )
-                    }
-                } else {
-                    p.addMediaItem(mediaItem)
-                    // If playback had briefly drained due to slow network, resume immediately
-                    if (p.playbackState == Player.STATE_ENDED && userWantsPlaying) {
-                        val lastIdx = (p.mediaItemCount - 1).coerceAtLeast(0)
-                        p.seekTo(lastIdx, 0L)
-                        p.prepare()
-                        p.play()
-                    }
-                    _state.update {
-                        it.copy(
-                            bufferedAheadCount = computeAheadCount(p),
-                            errorMessage = null
-                        )
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: EdgeTtsNoAudioException) {
-                // Unpronounceable paragraph: skip cleanly
-                consecutiveErrors++
-                if (consecutiveErrors > MAX_CONSECUTIVE_ERRORS) {
-                    if (!firstItemLoaded) {
+                // Advance to the next speakable paragraph across chapters
+                val nextRef = nextSpeakableRef(bookId)
+                if (nextRef == null) {
+                    cursorExhausted = true
+                    if (!firstItemLoaded && gen == sessionGeneration.get()) {
                         _state.update {
                             it.copy(
                                 isBuffering = false,
                                 isPlaying = false,
-                                errorMessage = localizedString(R.string.playback_error_consecutive)
+                                errorMessage = localizedString(R.string.playback_error_no_readable_text)
                             )
                         }
                     }
                     return
                 }
-            } catch (e: Exception) {
-                consecutiveErrors++
-                if (gen != sessionGeneration.get()) return
-                val p = player
-                val hasBufferPlaying = firstItemLoaded && p != null && (p.isPlaying || computeAheadCount(p) > 0)
-                if (hasBufferPlaying && consecutiveErrors <= MAX_CONSECUTIVE_ERRORS) {
-                    // Stay silent and retry quietly while current buffer keeps playing
-                    delay(1500L)
-                    // Rewind cursor by 1 paragraph to retry this same paragraph
-                    rewindCursorTo(nextRef.chapterIndex, nextRef.paragraphIndex)
-                    continue
-                } else {
-                    userWantsPlaying = false
-                    _state.update {
-                        it.copy(
-                            isBuffering = false,
-                            isPlaying = false,
-                            errorMessage = e.message ?: localizedString(R.string.playback_error_edge_connect)
-                        )
+
+                // Fire bounded parallel prefetch for upcoming horizon (rate/pitch pinned to neutral)
+                scheduleParallelPrefetch(bookId, cursorChapter, cursorParagraph, voice)
+
+                try {
+                    // Synthesize at neutral rate/pitch so cache survives speed/pitch tweaks
+                    val mp3File = audioCache.getOrSynthesize(
+                        text = nextRef.text,
+                        voice = voice,
+                        rate = "+0%",
+                        pitch = "+0Hz"
+                    )
+                    if (gen != sessionGeneration.get()) return
+                    consecutiveErrors = 0
+
+                    val resolvedRef = nextRef.copy(filePath = mp3File.absolutePath)
+                    val mediaItem = buildMediaItem(resolvedRef, mp3File)
+                    queuedRefs[resolvedRef.mediaId] = resolvedRef
+
+                    val p = player ?: return
+                    if (!firstItemLoaded) {
+                        firstItemLoaded = true
+                        p.setMediaItem(mediaItem)
+                        applyPlaybackParameters(activeSpeed, activePitchHz)
+                        p.prepare()
+                        p.playWhenReady = autoPlayFirst
+                        _state.update {
+                            it.copy(
+                                bookId = resolvedRef.bookId,
+                                chapterIndex = resolvedRef.chapterIndex,
+                                chapterTitle = resolvedRef.chapterTitle,
+                                paragraphIndex = resolvedRef.paragraphIndex,
+                                totalParagraphs = resolvedRef.totalParagraphsInChapter,
+                                isBuffering = false,
+                                errorMessage = null,
+                                bufferedAheadCount = 0
+                            )
+                        }
+                    } else {
+                        p.addMediaItem(mediaItem)
+                        // If playback had briefly drained due to slow network, resume immediately
+                        if (p.playbackState == Player.STATE_ENDED && userWantsPlaying) {
+                            val lastIdx = (p.mediaItemCount - 1).coerceAtLeast(0)
+                            p.seekTo(lastIdx, 0L)
+                            p.prepare()
+                            p.play()
+                        }
+                        _state.update {
+                            it.copy(
+                                bufferedAheadCount = computeAheadCount(p),
+                                errorMessage = null
+                            )
+                        }
                     }
-                    return
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: EdgeTtsNoAudioException) {
+                    // Unpronounceable paragraph: skip cleanly
+                    consecutiveErrors++
+                    if (consecutiveErrors > MAX_CONSECUTIVE_ERRORS) {
+                        val err = localizedString(R.string.playback_error_consecutive)
+                        if (!firstItemLoaded) {
+                            _state.update {
+                                it.copy(
+                                    isBuffering = false,
+                                    isPlaying = false,
+                                    errorMessage = err
+                                )
+                            }
+                        } else {
+                            feederTerminalError = err
+                        }
+                        return
+                    }
+                } catch (e: Exception) {
+                    consecutiveErrors++
+                    if (gen != sessionGeneration.get()) return
+                    val p = player
+                    val hasBufferPlaying = firstItemLoaded && p != null && (p.isPlaying || computeAheadCount(p) > 0)
+                    if (hasBufferPlaying && consecutiveErrors <= MAX_CONSECUTIVE_ERRORS) {
+                        // Stay silent and retry quietly while current buffer keeps playing
+                        delay(1500L)
+                        // Rewind cursor by 1 paragraph to retry this same paragraph
+                        rewindCursorTo(nextRef.chapterIndex, nextRef.paragraphIndex)
+                        continue
+                    } else {
+                        val err = formatTtsError(e)
+                        if (firstItemLoaded && p != null && computeAheadCount(p) > 0) {
+                            feederTerminalError = err
+                        } else {
+                            userWantsPlaying = false
+                            _state.update {
+                                it.copy(
+                                    isBuffering = false,
+                                    isPlaying = false,
+                                    errorMessage = err
+                                )
+                            }
+                        }
+                        return
+                    }
                 }
+            }
+        } finally {
+            if (gen == sessionGeneration.get()) {
+                cursorExhausted = true
             }
         }
     }
@@ -507,7 +604,8 @@ class TtsPlaybackManager(
                         paragraphIndex = pIdx,
                         text = text,
                         chapterTitle = chTitle,
-                        totalParagraphsInChapter = paras.size
+                        totalParagraphsInChapter = paras.size,
+                        filePath = ""
                     )
                 }
             }
@@ -799,17 +897,26 @@ class TtsPlaybackManager(
         sleepTimerJob?.cancel()
         when {
             minutes == null -> _state.update {
-                it.copy(sleepTimerRemainingMs = null, sleepAtEndOfChapter = false)
+                it.copy(
+                    sleepTimerRemainingMs = null,
+                    sleepAtEndOfChapter = false,
+                    sleepTimerSelectedMinutes = null
+                )
             }
             minutes == 0 -> _state.update {
-                it.copy(sleepTimerRemainingMs = null, sleepAtEndOfChapter = true)
+                it.copy(
+                    sleepTimerRemainingMs = null,
+                    sleepAtEndOfChapter = true,
+                    sleepTimerSelectedMinutes = 0
+                )
             }
             else -> {
                 val endTime = System.currentTimeMillis() + minutes * 60_000L
                 _state.update {
                     it.copy(
                         sleepTimerRemainingMs = minutes * 60_000L,
-                        sleepAtEndOfChapter = false
+                        sleepAtEndOfChapter = false,
+                        sleepTimerSelectedMinutes = minutes
                     )
                 }
                 sleepTimerJob = scope.launch {
@@ -822,6 +929,7 @@ class TtsPlaybackManager(
                                 it.copy(
                                     sleepTimerRemainingMs = null,
                                     sleepAtEndOfChapter = false,
+                                    sleepTimerSelectedMinutes = null,
                                     isPlaying = false
                                 )
                             }
@@ -837,7 +945,13 @@ class TtsPlaybackManager(
 
     private fun cancelSleepTimer() {
         sleepTimerJob?.cancel()
-        _state.update { it.copy(sleepTimerRemainingMs = null, sleepAtEndOfChapter = false) }
+        _state.update {
+            it.copy(
+                sleepTimerRemainingMs = null,
+                sleepAtEndOfChapter = false,
+                sleepTimerSelectedMinutes = null
+            )
+        }
     }
 
     /**
@@ -846,7 +960,12 @@ class TtsPlaybackManager(
      */
     fun previewVoice(voiceShortName: String, onError: (String) -> Unit = {}) {
         stopPreview()
+        if (player?.isPlaying == true) {
+            userWantsPlaying = false
+            player?.pause()
+        }
         previewJob = scope.launch {
+            var preparedPlayer: MediaPlayer? = null
             try {
                 val sample = if (voiceShortName.startsWith("vi", ignoreCase = true)) {
                     "Xin chào, đây là giọng đọc thử của ứng dụng TTS BookReader."
@@ -859,21 +978,49 @@ class TtsPlaybackManager(
                     rate = "+0%",
                     pitch = "+0Hz"
                 )
-                val mp = MediaPlayer().apply {
-                    setDataSource(file.absolutePath)
-                    setOnCompletionListener { releasePreviewPlayer() }
-                    setOnErrorListener { _, _, _ ->
-                        releasePreviewPlayer()
-                        true
+                val mp = withContext(Dispatchers.IO) {
+                    val created = MediaPlayer()
+                    try {
+                        created.setDataSource(file.absolutePath)
+                        created.prepare()
+                        preparedPlayer = created
+                        created
+                    } catch (t: Throwable) {
+                        try {
+                            created.release()
+                        } catch (_: Exception) {
+                            // ignore
+                        }
+                        throw t
                     }
-                    prepare()
-                    start()
+                }
+                mp.setOnCompletionListener { releasePreviewPlayer() }
+                mp.setOnErrorListener { _, _, _ ->
+                    releasePreviewPlayer()
+                    true
                 }
                 previewMediaPlayer = mp
+                mp.start()
             } catch (e: CancellationException) {
+                if (preparedPlayer != null && previewMediaPlayer !== preparedPlayer) {
+                    try {
+                        preparedPlayer.release()
+                    } catch (_: Exception) {
+                        // ignore
+                    }
+                }
                 throw e
             } catch (e: Exception) {
-                onError(e.message ?: localizedString(R.string.playback_error_preview))
+                if (preparedPlayer != null && previewMediaPlayer !== preparedPlayer) {
+                    try {
+                        preparedPlayer.release()
+                    } catch (_: Exception) {
+                        // ignore
+                    }
+                }
+                val msg = if (e is EdgeTtsException) formatTtsError(e)
+                else e.message?.takeIf { it.isNotBlank() } ?: localizedString(R.string.playback_error_preview)
+                onError(msg)
             }
         }
     }

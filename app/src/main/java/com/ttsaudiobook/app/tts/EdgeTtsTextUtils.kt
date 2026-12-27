@@ -3,8 +3,9 @@ package com.ttsaudiobook.app.tts
 import kotlin.math.roundToInt
 
 object EdgeTtsTextUtils {
-    private val VOICE_REGEX = Regex("""^([a-z]{2,}(?:-[A-Z][a-z]{3})?)-([A-Z]{2,})-(.+Neural)$""")
+    private val VOICE_REGEX = Regex("""^([a-z]{2,}(?:-[A-Z][a-z]{3})?)-([A-Z]{2,})-([A-Za-z0-9-]+)$""")
     private val FULL_VOICE_REGEX = Regex("""^Microsoft Server Speech Text to Speech Voice \(.+,.+\)$""")
+    private val BCP47_BASE_LOCALE_REGEX = Regex("""^([a-z]{2,}(?:-[A-Z][a-z]{3})?-[A-Z]{2,})(?:$|-|\s|,)""")
 
     fun removeIncompatibleCharacters(text: String): String {
         val sb = StringBuilder(text.length)
@@ -60,18 +61,28 @@ object EdgeTtsTextUtils {
         return sb.toString()
     }
 
+    fun escapeXmlAttribute(value: String): String {
+        val sb = StringBuilder(value.length + 8)
+        for (ch in value) {
+            when (ch) {
+                '&' -> sb.append("&amp;")
+                '<' -> sb.append("&lt;")
+                '>' -> sb.append("&gt;")
+                '"' -> sb.append("&quot;")
+                '\'' -> sb.append("&apos;")
+                else -> sb.append(ch)
+            }
+        }
+        return sb.toString()
+    }
+
     fun extractVoiceLocale(voice: String): String {
         val trimmed = voice.trim()
-        FULL_VOICE_LOCALE_REGEX.find(trimmed)?.let { return it.groupValues[1] }
-        val match = VOICE_REGEX.matchEntire(trimmed) ?: return "en-US"
-        val lang = match.groupValues[1]
-        var region = match.groupValues[2]
-        val name = match.groupValues[3]
-        val dashIdx = name.indexOf('-')
-        if (dashIdx != -1) {
-            region = "$region-${name.substring(0, dashIdx)}"
+        FULL_VOICE_LOCALE_REGEX.find(trimmed)?.let { fullMatch ->
+            val rawLocale = fullMatch.groupValues[1]
+            return BCP47_BASE_LOCALE_REGEX.find(rawLocale)?.groupValues?.get(1) ?: "vi-VN"
         }
-        return "$lang-$region"
+        return BCP47_BASE_LOCALE_REGEX.find(trimmed)?.groupValues?.get(1) ?: "vi-VN"
     }
 
     fun formatVoiceName(shortName: String): String {
@@ -115,6 +126,7 @@ object EdgeTtsTextUtils {
      * multi-byte UTF-8 characters or XML entities.
      */
     fun splitTextByUtf8ByteLength(escapedText: String, maxBytes: Int = 3500): List<String> {
+        require(maxBytes >= 16) { "maxBytes must be at least 16" }
         val trimmed = escapedText.trim()
         if (trimmed.isEmpty()) return emptyList()
         if (trimmed.toByteArray(Charsets.UTF_8).size <= maxBytes) {
@@ -176,6 +188,10 @@ object EdgeTtsTextUtils {
                         splitAt = ampIdx
                     }
                 }
+            }
+
+            if (splitAt <= start) {
+                splitAt = end.coerceAtLeast(start + 1)
             }
 
             val piece = trimmed.substring(start, splitAt).trim()

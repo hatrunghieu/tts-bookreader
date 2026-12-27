@@ -15,6 +15,7 @@ data class TtsPlaybackState(
     val bufferedAheadCount: Int = 0,
     val sleepTimerRemainingMs: Long? = null,
     val sleepAtEndOfChapter: Boolean = false,
+    val sleepTimerSelectedMinutes: Int? = null,
     val voiceShortName: String = "vi-VN-HoaiMyNeural",
     val speechRate: Float = 1.0f,
     val pitchHz: Int = 0

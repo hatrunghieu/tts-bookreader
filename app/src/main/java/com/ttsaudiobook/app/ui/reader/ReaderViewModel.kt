@@ -16,10 +16,13 @@ import com.ttsaudiobook.app.tts.EdgeTtsClient
 import com.ttsaudiobook.app.tts.EdgeTtsConstants
 import com.ttsaudiobook.app.tts.EdgeVoice
 import com.ttsaudiobook.app.ui.i18n.UiText
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -47,6 +50,8 @@ class ReaderViewModel(
 
     private val _uiState = MutableStateFlow(ReaderUiState())
     val uiState: StateFlow<ReaderUiState> = _uiState.asStateFlow()
+
+    private var chapterLoadJob: Job? = null
 
     val playbackState: StateFlow<TtsPlaybackState> = playbackManager.state
     val preferences: StateFlow<UserPreferences> = prefsRepository.preferencesFlow
@@ -90,21 +95,27 @@ class ReaderViewModel(
 
     private fun observePlaybackChapterSync() {
         viewModelScope.launch {
-            playbackManager.state.collect { pState ->
-                if (pState.bookId == bookId &&
-                    _uiState.value.chapters.isNotEmpty() &&
-                    pState.chapterIndex != _uiState.value.currentChapterIndex
-                ) {
-                    val ch = _uiState.value.chapters.getOrNull(pState.chapterIndex) ?: return@collect
-                    val paras = bookRepository.loadChapterParagraphs(ch)
-                    _uiState.update {
-                        it.copy(
-                            currentChapterIndex = pState.chapterIndex,
-                            paragraphs = paras
-                        )
+            playbackManager.state
+                .map { it.bookId to it.chapterIndex }
+                .distinctUntilChanged()
+                .collect { (activeBookId, activeChapterIndex) ->
+                    if (activeBookId == bookId &&
+                        _uiState.value.chapters.isNotEmpty() &&
+                        activeChapterIndex != _uiState.value.currentChapterIndex
+                    ) {
+                        val ch = _uiState.value.chapters.getOrNull(activeChapterIndex) ?: return@collect
+                        chapterLoadJob?.cancel()
+                        chapterLoadJob = viewModelScope.launch {
+                            val paras = bookRepository.loadChapterParagraphs(ch)
+                            _uiState.update {
+                                it.copy(
+                                    currentChapterIndex = activeChapterIndex,
+                                    paragraphs = paras
+                                )
+                            }
+                        }
                     }
                 }
-            }
         }
     }
 
@@ -112,7 +123,8 @@ class ReaderViewModel(
         val chapters = _uiState.value.chapters
         val safeIdx = chapterIndex.coerceIn(0, (chapters.size - 1).coerceAtLeast(0))
         val target = chapters.getOrNull(safeIdx) ?: return
-        viewModelScope.launch {
+        chapterLoadJob?.cancel()
+        chapterLoadJob = viewModelScope.launch {
             val paras = bookRepository.loadChapterParagraphs(target)
             _uiState.update {
                 it.copy(
@@ -133,11 +145,14 @@ class ReaderViewModel(
 
     fun togglePlayPause() {
         val pState = playbackManager.state.value
+        val curChapter = _uiState.value.currentChapterIndex
         if (pState.bookId != bookId) {
             val startPara = _uiState.value.book?.currentParagraphIndex
-                ?.takeIf { _uiState.value.book?.currentChapterIndex == _uiState.value.currentChapterIndex }
+                ?.takeIf { _uiState.value.book?.currentChapterIndex == curChapter }
                 ?: 0
-            playbackManager.startPlayback(bookId, _uiState.value.currentChapterIndex, startPara)
+            playbackManager.startPlayback(bookId, curChapter, startPara)
+        } else if (!pState.isPlaying && pState.chapterIndex != curChapter) {
+            playbackManager.startPlayback(bookId, curChapter, 0)
         } else {
             playbackManager.togglePlayPause()
         }

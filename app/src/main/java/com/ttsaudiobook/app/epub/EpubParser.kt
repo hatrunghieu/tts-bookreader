@@ -1,14 +1,35 @@
 package com.ttsaudiobook.app.epub
 
 import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
 import org.jsoup.parser.Parser
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.net.URLDecoder
 import java.util.zip.ZipFile
+
+enum class EpubErrorCode {
+    CANNOT_OPEN_FILE,
+    EMPTY_FILE,
+    FILE_TOO_LARGE,
+    MISSING_CONTAINER,
+    MISSING_OPF_PATH,
+    MISSING_OPF_FILE,
+    EMPTY_SPINE,
+    NO_CHAPTERS,
+    ENTRY_TOO_LARGE
+}
+
+class EpubImportException(
+    val code: EpubErrorCode,
+    message: String
+) : IllegalArgumentException(message)
 
 data class ParsedChapter(
     val index: Int,
@@ -27,6 +48,9 @@ data class ParsedBook(
 
 object EpubParser {
 
+    private const val MAX_TEXT_ENTRY_BYTES = 10L * 1024L * 1024L
+    private const val MAX_COVER_BYTES = 15L * 1024L * 1024L
+
     private data class ManifestItem(
         val id: String,
         val href: String,
@@ -34,27 +58,39 @@ object EpubParser {
         val properties: String
     )
 
-    fun parse(epubFile: File, outputBookDir: File): ParsedBook {
+    fun parse(
+        epubFile: File,
+        outputBookDir: File,
+        fallbackTitle: String = "",
+        chapterTitleFormatter: (Int) -> String = { "Chapter $it" }
+    ): ParsedBook {
         val chaptersDir = File(outputBookDir, "chapters").apply { mkdirs() }
         ZipFile(epubFile).use { zip ->
-            val containerXml = readZipText(zip, "META-INF/container.xml")
-                ?: throw IllegalArgumentException("File EPUB không hợp lệ: thiếu META-INF/container.xml")
-            val containerDoc = Jsoup.parse(containerXml, "", Parser.xmlParser())
+            val containerDoc = readZipDocument(zip, "META-INF/container.xml", Parser.xmlParser())
+                ?: throw EpubImportException(
+                    EpubErrorCode.MISSING_CONTAINER,
+                    "Invalid EPUB: missing META-INF/container.xml"
+                )
             val opfPathRaw = containerDoc.select("rootfile[full-path]").first()?.attr("full-path")
-                ?: throw IllegalArgumentException("File EPUB không hợp lệ: thiếu đường dẫn OPF")
+                ?: throw EpubImportException(
+                    EpubErrorCode.MISSING_OPF_PATH,
+                    "Invalid EPUB: missing OPF path"
+                )
             val opfPath = normalizeZipPath(opfPathRaw)
             val opfDir = parentDir(opfPath)
 
-            val opfXml = readZipText(zip, opfPath)
-                ?: throw IllegalArgumentException("File EPUB không hợp lệ: không tìm thấy $opfPath")
-            val opfDoc = Jsoup.parse(opfXml, "", Parser.xmlParser())
+            val opfDoc = readZipDocument(zip, opfPath, Parser.xmlParser())
+                ?: throw EpubImportException(
+                    EpubErrorCode.MISSING_OPF_FILE,
+                    "Invalid EPUB: OPF file not found ($opfPath)"
+                )
 
             val title = firstNonBlankText(opfDoc, listOf("dc|title", "title"))
                 ?.takeIf { it.isNotBlank() }
-                ?: epubFile.nameWithoutExtension.ifBlank { "Không rõ tên sách" }
+                ?: fallbackTitle
             val author = firstNonBlankText(opfDoc, listOf("dc|creator", "creator"))
                 ?.takeIf { it.isNotBlank() }
-                ?: "Không rõ tác giả"
+                ?: ""
             val language = firstNonBlankText(opfDoc, listOf("dc|language", "language"))
                 ?.takeIf { it.isNotBlank() }
                 ?: "vi"
@@ -89,7 +125,10 @@ object EpubParser {
                 if (idref.isBlank()) null else idref
             }
             if (spineIdRefs.isEmpty()) {
-                throw IllegalArgumentException("File EPUB không có nội dung (spine rỗng)")
+                throw EpubImportException(
+                    EpubErrorCode.EMPTY_SPINE,
+                    "Invalid EPUB: empty spine"
+                )
             }
 
             val parsedChapters = mutableListOf<ParsedChapter>()
@@ -105,15 +144,15 @@ object EpubParser {
                 }
 
                 val entryPath = resolveZipPath(opfDir, item.href)
-                val html = readZipText(zip, entryPath) ?: continue
-                val (headingTitle, paragraphs) = extractChapterContent(html)
+                val chapterDoc = readZipDocument(zip, entryPath, Parser.htmlParser()) ?: continue
+                val (headingTitle, paragraphs) = extractChapterContent(chapterDoc)
                 if (paragraphs.isEmpty()) continue
 
                 val chIndex = parsedChapters.size
                 val chTitle = tocTitles[entryPath]
                     ?: tocTitles[entryPath.lowercase()]
                     ?: headingTitle
-                    ?: "Chương ${chIndex + 1}"
+                    ?: chapterTitleFormatter(chIndex + 1)
 
                 val chFile = File(chaptersDir, "ch_${chIndex}.txt")
                 chFile.writeText(paragraphs.joinToString("\n"), Charsets.UTF_8)
@@ -128,7 +167,10 @@ object EpubParser {
             }
 
             if (parsedChapters.isEmpty()) {
-                throw IllegalArgumentException("Không trích xuất được chương văn bản nào từ file EPUB")
+                throw EpubImportException(
+                    EpubErrorCode.NO_CHAPTERS,
+                    "No readable text chapters found in EPUB"
+                )
             }
 
             return ParsedBook(
@@ -195,8 +237,7 @@ object EpubParser {
         } ?: return
         val navPath = resolveZipPath(opfDir, navItem.href)
         val navDir = parentDir(navPath)
-        val navXml = readZipText(zip, navPath) ?: return
-        val doc = Jsoup.parse(navXml, "", Parser.htmlParser())
+        val doc = readZipDocument(zip, navPath, Parser.htmlParser()) ?: return
         val tocNav = doc.select("nav").firstOrNull {
             it.attr("epub:type").contains("toc", ignoreCase = true) ||
                 it.attr("role").equals("doc-toc", ignoreCase = true)
@@ -227,8 +268,7 @@ object EpubParser {
             ?: return
         val ncxPath = resolveZipPath(opfDir, ncxItem.href)
         val ncxDir = parentDir(ncxPath)
-        val ncxXml = readZipText(zip, ncxPath) ?: return
-        val doc = Jsoup.parse(ncxXml, "", Parser.xmlParser())
+        val doc = readZipDocument(zip, ncxPath, Parser.xmlParser()) ?: return
         val navPoints = doc.allElements.filter {
             it.tagName().substringAfter(':').equals("navPoint", ignoreCase = true)
         }
@@ -248,14 +288,19 @@ object EpubParser {
 
     private val BLOCK_TAGS = setOf(
         "h1", "h2", "h3", "h4", "h5", "h6",
-        "p", "blockquote", "li", "pre", "dd", "dt"
+        "p", "blockquote", "li", "pre", "dd", "dt",
+        "td", "th", "figcaption", "caption"
     )
     private val CONTAINER_TAGS = setOf(
-        "div", "section", "article", "main", "header", "footer", "aside", "body", "ul", "ol", "dl", "table", "tbody", "tr"
+        "div", "section", "article", "main", "header", "footer", "aside", "body",
+        "ul", "ol", "dl", "table", "thead", "tbody", "tfoot", "tr", "figure", "center"
     )
 
     internal fun extractChapterContent(html: String): Pair<String?, List<String>> {
-        val doc = Jsoup.parse(html)
+        return extractChapterContent(Jsoup.parse(html))
+    }
+
+    internal fun extractChapterContent(doc: Document): Pair<String?, List<String>> {
         doc.select("script, style, svg, noscript").remove()
 
         val htmlTitle = doc.title().trim().takeIf { it.isNotBlank() }
@@ -361,16 +406,53 @@ object EpubParser {
             .trim()
     }
 
-    private fun readZipText(zip: ZipFile, path: String): String? {
+    private fun readZipDocument(zip: ZipFile, path: String, parser: Parser): Document? {
         val entry = findZipEntry(zip, path) ?: return null
-        return zip.getInputStream(entry).use { it.readBytes().toString(Charsets.UTF_8) }
+        val bytes = zip.getInputStream(entry).use { readBoundedBytes(it, MAX_TEXT_ENTRY_BYTES) }
+        return ByteArrayInputStream(bytes).use { stream ->
+            Jsoup.parse(stream, null, "", parser)
+        }
+    }
+
+    private fun readBoundedBytes(input: InputStream, maxBytes: Long): ByteArray {
+        val buffer = ByteArray(8192)
+        val out = ByteArrayOutputStream()
+        var total = 0L
+        while (true) {
+            val read = input.read(buffer)
+            if (read == -1) break
+            total += read
+            if (total > maxBytes) {
+                throw EpubImportException(
+                    EpubErrorCode.ENTRY_TOO_LARGE,
+                    "EPUB contains an oversized entry"
+                )
+            }
+            out.write(buffer, 0, read)
+        }
+        return out.toByteArray()
     }
 
     private fun extractZipEntry(zip: ZipFile, path: String, destFile: File): String? {
         val entry = findZipEntry(zip, path) ?: return null
         destFile.parentFile?.mkdirs()
         zip.getInputStream(entry).use { input ->
-            FileOutputStream(destFile).use { output -> input.copyTo(output) }
+            FileOutputStream(destFile).use { output ->
+                val buffer = ByteArray(8192)
+                var total = 0L
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read == -1) break
+                    total += read
+                    if (total > MAX_COVER_BYTES) {
+                        throw EpubImportException(
+                            EpubErrorCode.ENTRY_TOO_LARGE,
+                            "EPUB cover image is too large"
+                        )
+                    }
+                    output.write(buffer, 0, read)
+                }
+            }
         }
         return if (destFile.exists() && destFile.length() > 0L) destFile.absolutePath else null
     }
@@ -419,7 +501,7 @@ object EpubParser {
 
     private fun safeUrlDecode(value: String): String {
         return try {
-            URLDecoder.decode(value, "UTF-8")
+            URLDecoder.decode(value.replace("+", "%2B"), "UTF-8")
         } catch (_: Exception) {
             value
         }

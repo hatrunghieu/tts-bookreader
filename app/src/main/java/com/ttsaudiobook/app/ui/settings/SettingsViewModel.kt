@@ -55,9 +55,10 @@ class SettingsViewModel(
     fun clearCache() {
         viewModelScope.launch {
             audioCache.clearCache()
+            val remaining = audioCache.getCacheSizeBytes()
             _uiState.update {
                 it.copy(
-                    cacheSizeBytes = 0L,
+                    cacheSizeBytes = remaining,
                     message = UiText.Res(R.string.settings_cache_cleared)
                 )
             }

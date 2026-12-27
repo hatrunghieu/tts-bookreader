@@ -102,7 +102,7 @@
     <string name="settings_cache_usage">Dung lượng đang dùng: %1$s (tự động giới hạn tối đa 200 MB)</string>
     <string name="settings_cache_clear">Xóa bộ nhớ đệm audio</string>
     <string name="settings_cache_cleared">Đã xóa bộ nhớ đệm audio</string>
-    <string name="settings_about_title">TTS BookReader v1.1.1</string>
+    <string name="settings_about_title">TTS BookReader v1.1.2</string>
     <string name="settings_about_body">Ứng dụng đọc truyện EPUB trên Android tích hợp giọng đọc AI miễn phí từ Microsoft Edge TTS (kết nối trực tiếp trên thiết bị, hỗ trợ nghe nền).</string>
     <string name="settings_search_voice_placeholder">Tìm giọng...</string>
 
@@ -115,4 +115,20 @@
     <string name="playback_error_consecutive">Không thể đọc các đoạn liên tiếp</string>
     <string name="playback_error_edge_connect">Không thể kết nối Edge TTS</string>
     <string name="playback_error_preview">Không thể nghe thử giọng đọc</string>
+    <string name="playback_error_timeout">Edge TTS hết thời gian chờ (không nhận được phản hồi)</string>
+    <string name="playback_error_http">Lỗi Edge TTS (HTTP %1$d)</string>
+    <string name="playback_error_closed_early">Kết nối Edge TTS đóng sớm (mã %1$d)</string>
+
+    <!-- Book & EPUB import -->
+    <string name="book_untitled">Truyện mới</string>
+    <string name="book_unknown_author">Không rõ tác giả</string>
+    <string name="epub_error_cannot_open">Không thể mở file đã chọn</string>
+    <string name="epub_error_empty">File EPUB rỗng</string>
+    <string name="epub_error_too_large">File EPUB quá lớn (tối đa 100 MB)</string>
+    <string name="epub_error_missing_container">File EPUB không hợp lệ: thiếu META-INF/container.xml</string>
+    <string name="epub_error_missing_opf_path">File EPUB không hợp lệ: thiếu đường dẫn OPF</string>
+    <string name="epub_error_missing_opf_file">File EPUB không hợp lệ: không tìm thấy tệp OPF</string>
+    <string name="epub_error_empty_spine">File EPUB không có nội dung (spine rỗng)</string>
+    <string name="epub_error_no_chapters">Không trích xuất được chương văn bản nào từ file EPUB</string>
+    <string name="epub_error_entry_too_large">File EPUB chứa thành phần quá lớn</string>
 </resources>

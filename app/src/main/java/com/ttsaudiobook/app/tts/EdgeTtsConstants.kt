@@ -50,13 +50,13 @@ object EdgeTtsConstants {
     )
 
     val FALLBACK_VOICES: List<EdgeVoice> = listOf(
-        EdgeVoice("vi-VN-HoaiMyNeural", "Hoài My (Tiếng Việt - Nữ)", "vi-VN", "Female"),
-        EdgeVoice("vi-VN-NamMinhNeural", "Nam Minh (Tiếng Việt - Nam)", "vi-VN", "Male"),
-        EdgeVoice("en-US-EmmaMultilingualNeural", "Emma Multilingual (US - Female)", "en-US", "Female"),
-        EdgeVoice("en-US-AndrewMultilingualNeural", "Andrew Multilingual (US - Male)", "en-US", "Male"),
-        EdgeVoice("en-US-AriaNeural", "Aria (US - Female)", "en-US", "Female"),
-        EdgeVoice("en-US-GuyNeural", "Guy (US - Male)", "en-US", "Male"),
-        EdgeVoice("zh-CN-XiaoxiaoNeural", "Xiaoxiao (Trung Quốc - Nữ)", "zh-CN", "Female"),
-        EdgeVoice("ja-JP-NanamiNeural", "Nanami (Nhật Bản - Nữ)", "ja-JP", "Female")
+        EdgeVoice("vi-VN-HoaiMyNeural", "HoaiMy - Vietnamese (Vietnam)", "vi-VN", "Female"),
+        EdgeVoice("vi-VN-NamMinhNeural", "NamMinh - Vietnamese (Vietnam)", "vi-VN", "Male"),
+        EdgeVoice("en-US-EmmaMultilingualNeural", "EmmaMultilingual - English (United States)", "en-US", "Female"),
+        EdgeVoice("en-US-AndrewMultilingualNeural", "AndrewMultilingual - English (United States)", "en-US", "Male"),
+        EdgeVoice("en-US-AriaNeural", "Aria - English (United States)", "en-US", "Female"),
+        EdgeVoice("en-US-GuyNeural", "Guy - English (United States)", "en-US", "Male"),
+        EdgeVoice("zh-CN-XiaoxiaoNeural", "Xiaoxiao - Chinese (China)", "zh-CN", "Female"),
+        EdgeVoice("ja-JP-NanamiNeural", "Nanami - Japanese (Japan)", "ja-JP", "Female")
     )
 }

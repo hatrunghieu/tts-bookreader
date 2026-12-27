@@ -5,6 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -29,11 +31,21 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+enum class EdgeTtsErrorCode {
+    HTTP_ERROR,
+    EMPTY_RESPONSE,
+    TIMEOUT,
+    CONNECTION_CLOSED,
+    CONNECTION_FAILED
+}
+
 class EdgeTtsException(
     message: String,
     val httpCode: Int? = null,
     val serverDateHeader: String? = null,
-    cause: Throwable? = null
+    cause: Throwable? = null,
+    val errorCode: EdgeTtsErrorCode = EdgeTtsErrorCode.CONNECTION_FAILED,
+    val wsCloseCode: Int? = null
 ) : IOException(message, cause)
 
 /**
@@ -56,6 +68,27 @@ class EdgeTtsClient(
         }
     }
 
+    private suspend fun Call.awaitResponse(): Response = suspendCancellableCoroutine { cont ->
+        cont.invokeOnCancellation {
+            cancel()
+        }
+        enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                if (cont.isActive) {
+                    cont.resumeWithException(e)
+                }
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                if (cont.isActive) {
+                    cont.resume(response)
+                } else {
+                    response.close()
+                }
+            }
+        })
+    }
+
     suspend fun fetchVoices(): List<EdgeVoice> = withContext(Dispatchers.IO) {
         var drmRetried = false
         while (true) {
@@ -67,7 +100,7 @@ class EdgeTtsClient(
             reqBuilder.addHeader("Cookie", "muid=${EdgeTtsDrm.generateMuid()};")
 
             var shouldRetryForSkew = false
-            val result = okHttpClient.newCall(reqBuilder.build()).execute().use { response ->
+            val result = okHttpClient.newCall(reqBuilder.build()).awaitResponse().use { response ->
                 if (response.code == 403 && !drmRetried) {
                     val adjusted = EdgeTtsDrm.adjustClockSkewFromDateHeader(response.header("Date"))
                     if (adjusted) {
@@ -78,12 +111,17 @@ class EdgeTtsClient(
                 }
                 if (!response.isSuccessful) {
                     throw EdgeTtsException(
-                        "Không thể tải danh sách giọng đọc (HTTP ${response.code})",
+                        message = "Failed to fetch voice list (HTTP ${response.code})",
                         httpCode = response.code,
-                        serverDateHeader = response.header("Date")
+                        serverDateHeader = response.header("Date"),
+                        errorCode = EdgeTtsErrorCode.HTTP_ERROR
                     )
                 }
-                val body = response.body?.string() ?: throw EdgeTtsException("Phản hồi danh sách giọng rỗng")
+                val body = response.body?.string()
+                    ?: throw EdgeTtsException(
+                        message = "Empty voice list response",
+                        errorCode = EdgeTtsErrorCode.EMPTY_RESPONSE
+                    )
                 val arr = JSONArray(body)
                 val voices = mutableListOf<EdgeVoice>()
                 for (i in 0 until arr.length()) {
@@ -129,12 +167,12 @@ class EdgeTtsClient(
             EdgeTtsTextUtils.removeIncompatibleCharacters(text)
         )
         if (!EdgeTtsTextUtils.isSpeakable(cleaned)) {
-            throw EdgeTtsNoAudioException("Đoạn văn bản không có ký tự đọc được")
+            throw EdgeTtsNoAudioException("Text contains no speakable characters")
         }
         val escaped = EdgeTtsTextUtils.escapeXml(cleaned)
         val chunks = EdgeTtsTextUtils.splitTextByUtf8ByteLength(escaped, maxBytes = 3500)
         if (chunks.isEmpty()) {
-            throw EdgeTtsNoAudioException("Đoạn văn bản trống")
+            throw EdgeTtsNoAudioException("Text is empty")
         }
 
         val fullVoice = EdgeTtsTextUtils.formatVoiceName(voice)
@@ -159,7 +197,7 @@ class EdgeTtsClient(
                 }
             }
             if (totalBytes <= 0L) {
-                throw EdgeTtsNoAudioException("Edge TTS không trả về dữ liệu âm thanh")
+                throw EdgeTtsNoAudioException("Edge TTS returned no audio data")
             }
             if (outputFile.exists()) {
                 outputFile.delete()
@@ -232,7 +270,10 @@ class EdgeTtsClient(
                 attempt++
             }
         }
-        throw (lastError ?: EdgeTtsException("Không thể kết nối Edge TTS"))
+        throw (lastError ?: EdgeTtsException(
+            message = "Unable to connect to Edge TTS",
+            errorCode = EdgeTtsErrorCode.CONNECTION_FAILED
+        ))
     }
 
     private suspend fun synthesizeSingleChunk(
@@ -279,7 +320,12 @@ class EdgeTtsClient(
             val prev = watchdogFuture.getAndSet(
                 watchdogScheduler.schedule(
                     {
-                        failWith(EdgeTtsException("Edge TTS timeout (không nhận được phản hồi)"))
+                        failWith(
+                            EdgeTtsException(
+                                message = "Edge TTS timeout (no response received)",
+                                errorCode = EdgeTtsErrorCode.TIMEOUT
+                            )
+                        )
                     },
                     WS_INACTIVITY_TIMEOUT_MS,
                     TimeUnit.MILLISECONDS
@@ -296,7 +342,7 @@ class EdgeTtsClient(
                 if (bytes.isEmpty()) {
                     if (cont.isActive) {
                         cont.resumeWithException(
-                            EdgeTtsNoAudioException("Edge TTS kết thúc nhưng không gửi dữ liệu âm thanh")
+                            EdgeTtsNoAudioException("Edge TTS finished without sending audio data")
                         )
                     }
                     return
@@ -383,7 +429,11 @@ class EdgeTtsClient(
                     finishSuccess()
                 } else {
                     failWith(
-                        EdgeTtsException("Kết nối Edge TTS đóng sớm (code $code, bytes=${buffer.size()})")
+                        EdgeTtsException(
+                            message = "Edge TTS connection closed early (code $code, bytes=${buffer.size()})",
+                            errorCode = EdgeTtsErrorCode.CONNECTION_CLOSED,
+                            wsCloseCode = code
+                        )
                     )
                 }
             }
@@ -392,11 +442,19 @@ class EdgeTtsClient(
                 val code = response?.code
                 val dateHeader = response?.header("Date")
                 val msg = if (code != null) {
-                    "Lỗi Edge TTS HTTP $code: ${t.message ?: response.message}"
+                    "Edge TTS HTTP $code: ${t.message ?: response.message}"
                 } else {
-                    "Lỗi kết nối Edge TTS: ${t.message ?: t::class.simpleName}"
+                    "Edge TTS connection error: ${t.message ?: t::class.simpleName}"
                 }
-                failWith(EdgeTtsException(msg, code, dateHeader, t))
+                failWith(
+                    EdgeTtsException(
+                        message = msg,
+                        httpCode = code,
+                        serverDateHeader = dateHeader,
+                        cause = t,
+                        errorCode = if (code != null) EdgeTtsErrorCode.HTTP_ERROR else EdgeTtsErrorCode.CONNECTION_FAILED
+                    )
+                )
             }
         }
 
@@ -432,9 +490,14 @@ class EdgeTtsClient(
         volume: String,
         escapedText: String
     ): String {
-        return "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='$xmlLang'>" +
-            "<voice name='$fullVoice'>" +
-            "<prosody pitch='$pitch' rate='$rate' volume='$volume'>" +
+        val safeLang = EdgeTtsTextUtils.escapeXmlAttribute(xmlLang)
+        val safeVoice = EdgeTtsTextUtils.escapeXmlAttribute(fullVoice)
+        val safePitch = EdgeTtsTextUtils.escapeXmlAttribute(pitch)
+        val safeRate = EdgeTtsTextUtils.escapeXmlAttribute(rate)
+        val safeVolume = EdgeTtsTextUtils.escapeXmlAttribute(volume)
+        return "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='$safeLang'>" +
+            "<voice name='$safeVoice'>" +
+            "<prosody pitch='$safePitch' rate='$safeRate' volume='$safeVolume'>" +
             escapedText +
             "</prosody>" +
             "</voice>" +

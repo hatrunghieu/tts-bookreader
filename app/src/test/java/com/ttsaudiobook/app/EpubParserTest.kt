@@ -156,6 +156,49 @@ class EpubParserTest {
         assertEquals(listOf("Dòng thứ nhất.", "Dòng thứ hai.", "Dòng thứ ba."), lines)
     }
 
+    @Test
+    fun parseWithoutTitleUsesFallbackTitleAndPreservesPlusInPath() {
+        val epubFile = tempFolder.newFile("source.epub")
+        writeZip(
+            epubFile,
+            mapOf(
+                "META-INF/container.xml" to """
+                    <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+                      <rootfiles>
+                        <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+                      </rootfiles>
+                    </container>
+                """.trimIndent().toByteArray(),
+                "OEBPS/content.opf" to """
+                    <package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+                      <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+                        <dc:language>en</dc:language>
+                      </metadata>
+                      <manifest>
+                        <item id="ch1" href="ch+1.xhtml" media-type="application/xhtml+xml"/>
+                      </manifest>
+                      <spine>
+                        <itemref idref="ch1"/>
+                      </spine>
+                    </package>
+                """.trimIndent().toByteArray(),
+                "OEBPS/ch+1.xhtml" to """
+                    <html><body>
+                      <table><tr><td>One</td><td>Two</td></tr></table>
+                    </body></html>
+                """.trimIndent().toByteArray()
+            )
+        )
+
+        val outDir = tempFolder.newFolder("out_fallback")
+        val book = EpubParser.parse(epubFile, outDir, fallbackTitle = "My Display Name")
+
+        assertEquals("My Display Name", book.title)
+        assertEquals(1, book.chapters.size)
+        val lines = File(book.chapters[0].contentFilePath).readLines(Charsets.UTF_8)
+        assertEquals(listOf("One", "Two"), lines)
+    }
+
     private fun writeZip(file: File, entries: Map<String, ByteArray>) {
         ZipOutputStream(FileOutputStream(file)).use { zos ->
             entries.forEach { (name, bytes) ->

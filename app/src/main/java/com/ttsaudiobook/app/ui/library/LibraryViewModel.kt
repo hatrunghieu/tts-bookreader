@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.ttsaudiobook.app.R
 import com.ttsaudiobook.app.data.BookRepository
 import com.ttsaudiobook.app.data.db.BookEntity
+import com.ttsaudiobook.app.epub.EpubErrorCode
+import com.ttsaudiobook.app.epub.EpubImportException
 import com.ttsaudiobook.app.playback.TtsPlaybackManager
 import com.ttsaudiobook.app.playback.TtsPlaybackState
 import com.ttsaudiobook.app.ui.i18n.UiText
@@ -73,11 +75,26 @@ class LibraryViewModel(
                 message.value = UiText.Res(R.string.library_added_book, listOf(book.title, book.totalChapters))
                 onImported(book.id)
             }.onFailure { err ->
-                val detail = err.message?.takeIf { it.isNotBlank() }
-                if (detail != null) {
-                    message.value = UiText.Res(R.string.library_import_error, listOf(detail))
+                message.value = if (err is EpubImportException) {
+                    val resId = when (err.code) {
+                        EpubErrorCode.CANNOT_OPEN_FILE -> R.string.epub_error_cannot_open
+                        EpubErrorCode.EMPTY_FILE -> R.string.epub_error_empty
+                        EpubErrorCode.FILE_TOO_LARGE -> R.string.epub_error_too_large
+                        EpubErrorCode.MISSING_CONTAINER -> R.string.epub_error_missing_container
+                        EpubErrorCode.MISSING_OPF_PATH -> R.string.epub_error_missing_opf_path
+                        EpubErrorCode.MISSING_OPF_FILE -> R.string.epub_error_missing_opf_file
+                        EpubErrorCode.EMPTY_SPINE -> R.string.epub_error_empty_spine
+                        EpubErrorCode.NO_CHAPTERS -> R.string.epub_error_no_chapters
+                        EpubErrorCode.ENTRY_TOO_LARGE -> R.string.epub_error_entry_too_large
+                    }
+                    UiText.Res(resId)
                 } else {
-                    message.value = UiText.Res(R.string.library_invalid_file)
+                    val detail = err.message?.takeIf { it.isNotBlank() }
+                    if (detail != null) {
+                        UiText.Res(R.string.library_import_error, listOf(detail))
+                    } else {
+                        UiText.Res(R.string.library_invalid_file)
+                    }
                 }
             }
         }
